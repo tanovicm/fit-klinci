@@ -46,6 +46,16 @@ func Enqueue(ctx context.Context, db store.DBTX, m Message, enabled bool) error 
 	return err
 }
 
+// EnqueueAdmin queues a message for the coach at adminEmail. It does nothing when no
+// coach email is set in settings. Coach messages ignore the parent on/off switch.
+func EnqueueAdmin(ctx context.Context, db store.DBTX, adminEmail, subject, body string) error {
+	if adminEmail == "" {
+		return nil
+	}
+	return Enqueue(ctx, db, Message{To: Recipient{Channel: ChannelEmail, Address: adminEmail},
+		Subject: subject, Body: body}, true)
+}
+
 // RecipientFor picks the parent's channel: email if they chose email and have an address,
 // otherwise SMS to their phone (spec 3.7: the phone is required, email is optional).
 func RecipientFor(parentID int64, channel, email, phone string) Recipient {

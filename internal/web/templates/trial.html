@@ -1,0 +1,53 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Probni trening</h1>
+<p class="muted">Prvi trening je besplatan. Probni može jednom po detetu.</p>
+{{if .Options}}
+<form method="post" action="/trial" class="card">
+  <fieldset>
+    <legend>Termin</legend>
+    <div class="checks">
+    {{range .Options}}
+      <label class="check"><input type="radio" name="session" value="{{.ID}}" {{if .Selected}}checked{{end}} required>
+        {{.Label}} <span class="muted">· slobodno: {{.Free}}{{if .Years}} · godišta: {{.Years}}{{end}}</span></label>
+    {{end}}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Dete</legend>
+    <label>Ime i prezime deteta
+      <input type="text" name="child_name" value="{{.Form.ChildName}}" required autocomplete="off">
+    </label>
+    <label>Godište
+      <input type="number" name="birth_year" value="{{.BirthStr}}" min="{{.MinYear}}" max="{{.MaxYear}}" required>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Roditelj</legend>
+    <label>Ime i prezime roditelja
+      <input type="text" name="parent_name" value="{{.Form.ParentName}}" required autocomplete="name">
+    </label>
+    <label>Broj telefona
+      <input type="tel" name="phone" value="{{.Form.Phone}}" required autocomplete="tel" placeholder="064 123 4567">
+    </label>
+    <label>Mejl (nije obavezan, potvrda stiže mejlom ako ga unesete, inače SMS-om)
+      <input type="email" name="email" value="{{.Form.Email}}" autocomplete="email">
+    </label>
+  </fieldset>
+
+  <label class="check"><input type="checkbox" name="consent" value="1" {{if .Form.Consent}}checked{{end}} required>
+    Saglasan/saglasna sam da Fit Klinci čuva ove podatke radi organizacije treninga.</label>
+
+  <p><button class="btn">Zakaži probni trening</button></p>
+</form>
+{{else}}
+<div class="card">
+  <p>Trenutno nema slobodnih mesta za probni trening.</p>
+  {{if .OpensAt}}<p>Prijava za probni se otvara: <strong>{{.OpensAt}}</strong>.</p>
+  {{else}}<p class="muted">Prijava za probni se otvara ponedeljkom, kad se zatvori prijava za upisanu decu.</p>{{end}}
+</div>
+{{end}}
+{{end}}
+{{end}}

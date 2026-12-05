@@ -1,0 +1,40 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Probni treninzi</h1>
+<p class="muted">Poslednjih 60 dana i zakazani. Posle treninga označite ko je došao i ko se upisao.</p>
+{{if .Stats.Total}}
+<p>Održano probnih: <strong>{{.Stats.Total}}</strong> · došlo: <strong>{{.Stats.Attended}}</strong> · upisalo se: <strong>{{.Stats.Enrolled}}</strong></p>
+{{end}}
+{{if .Rows}}
+<div class="card">
+<table class="list">
+  <thead><tr><th>Termin</th><th>Dete</th><th>Roditelj</th><th>Došao</th><th>Upisao se</th></tr></thead>
+  <tbody>
+  {{range .Rows}}
+    <tr>
+      <td>{{.When}}{{if .Upcoming}}<br><span class="muted">zakazano</span>{{end}}</td>
+      <td>{{.Child}} <span class="muted">({{.BirthYear}})</span></td>
+      <td>{{.Parent}}<br><span class="muted">{{.Phone}}{{if .Email}} · {{.Email}}{{end}}</span></td>
+      <td>
+        <form method="post" action="/admin/trials/{{.ID}}/attended" class="inline">
+          {{if .Attended}}<input type="hidden" name="value" value="0"><button class="btn small">Da</button>
+          {{else}}<input type="hidden" name="value" value="1"><button class="btn small ghost">Ne</button>{{end}}
+        </form>
+      </td>
+      <td>
+        <form method="post" action="/admin/trials/{{.ID}}/enrolled" class="inline">
+          {{if .Enrolled}}<input type="hidden" name="value" value="0"><button class="btn small">Da</button>
+          {{else}}<input type="hidden" name="value" value="1"><button class="btn small ghost">Ne</button>{{end}}
+        </form>
+      </td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+<p class="muted">Klik na „Da” ili „Ne” menja oznaku.</p>
+{{else}}
+<p>Nema probnih treninga.</p>
+{{end}}
+{{end}}
+{{end}}

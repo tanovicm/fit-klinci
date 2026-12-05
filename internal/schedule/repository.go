@@ -88,7 +88,7 @@ func (r *Repository) SetSessionStatus(ctx context.Context, id int64, status stri
 // It returns how many bookings were cancelled.
 func (r *Repository) CancelBookings(ctx context.Context, sessionID int64, now time.Time) (int, error) {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE session_id = ? AND status = 'booked'`,
+		`UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE session_id = ? AND status <> 'cancelled'`,
 		now, sessionID)
 	if err != nil {
 		return 0, err

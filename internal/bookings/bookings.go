@@ -40,6 +40,7 @@ type Kid struct {
 	ChildID   int64
 	Name      string
 	BirthYear int
+	Status    string // StatusBooked, StatusAttended or StatusNoShow
 }
 
 // Slot is a session with who is booked into it.
@@ -54,6 +55,11 @@ type Slot struct {
 func (s Slot) FreeRegular() int {
 	free := min(s.CapRegular-len(s.Kids), s.CapTotal-(len(s.Kids)+s.Trials))
 	return max(free, 0)
+}
+
+// FreeTrial returns the free spots for trial kids (spec 3.3): cap_total − (regular + trial).
+func (s Slot) FreeTrial() int {
+	return max(s.CapTotal-(len(s.Kids)+s.Trials), 0)
 }
 
 // Has reports whether the child is booked into this session.

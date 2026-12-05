@@ -1,0 +1,37 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Izveštaji</h1>
+<div class="card">
+<table class="list">
+  <thead><tr><th>Mesec</th><th>Prihod</th><th>Aktivne dece</th><th>Održano termina</th><th>Popunjenost</th><th>Nije došlo</th><th>Probni (došlo / upisalo se)</th></tr></thead>
+  <tbody>
+  {{range .Rows}}
+    <tr>
+      <td>{{.Label}}</td>
+      <td>{{.Revenue}}<br><span class="muted">paketa: {{.PaidPackages}}</span></td>
+      <td>{{.ActiveKids}}</td>
+      <td>{{.Sessions}}</td>
+      <td>{{if .Spots}}{{.Occupancy}}%<br><span class="muted">{{.Booked}} od {{.Spots}} mesta</span>{{else}}–{{end}}</td>
+      <td>{{.NoShows}}</td>
+      <td>{{.Trials}} ({{.TrialsAttended}} / {{.TrialsEnrolled}})</td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+<p class="muted">Prihod je zbir plaćenih paketa za taj mesec. Popunjenost se računa za održane termine: prijavljena deca (i ona koja nisu došla) u odnosu na mesta za upisanu decu.</p>
+
+<h2>Izvoz za Excel</h2>
+<div class="card">
+  <p><a class="btn ghost" href="/admin/export/deca.csv">Sva deca i roditelji</a></p>
+  <form method="get" class="row" action="/admin/export/uplate.csv">
+    <label>Mesec
+      <select name="month">{{range .Months}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+    </label>
+    <button class="btn ghost" formaction="/admin/export/uplate.csv">Uplate</button>
+    <button class="btn ghost" formaction="/admin/export/prijave.csv">Prijave na termine</button>
+    <button class="btn ghost" formaction="/admin/export/probni.csv">Probni treninzi</button>
+  </form>
+</div>
+{{end}}
+{{end}}

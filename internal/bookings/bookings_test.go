@@ -3,6 +3,7 @@ package bookings
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"testing"
 	"time"
 
@@ -192,5 +193,81 @@ func TestFreeRegularWithTrials(t *testing.T) {
 	s.Trials = 1
 	if got := s.FreeRegular(); got != 1 {
 		t.Errorf("3 regular + 1 trial: free %d, want 1", got)
+	}
+}
+
+func TestBookingMessages(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	parent, child := f.addChild(t, "641111111", 2019, 4)
+	mon16 := f.session(t, bg(2026, 12, 7, 16, 0))
+	tue16 := f.session(t, bg(2026, 12, 8, 16, 0))
+	wed16 := f.session(t, bg(2026, 12, 9, 16, 0))
+	if _, err := f.svc.Book(ctx, parent, child, []int64{mon16, tue16, wed16}); err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	if err := f.db.QueryRow(`SELECT body FROM notifications ORDER BY id DESC LIMIT 1`).Scan(&body); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "ponedeljak 07.12. u 16:00: prijavljeno") || !strings.Contains(body, "Preostalo termina: 1.") ||
+		!strings.Contains(body, "Ostao je još samo 1 termin") {
+		t.Errorf("booking message:\n%s", body)
+	}
+
+	var bookingID int64
+	f.db.QueryRow(`SELECT id FROM bookings WHERE session_id = ?`, wed16).Scan(&bookingID)
+	if err := f.svc.Cancel(ctx, parent, bookingID); err != nil {
+		t.Fatal(err)
+	}
+	f.db.QueryRow(`SELECT body FROM notifications ORDER BY id DESC LIMIT 1`).Scan(&body)
+	if !strings.Contains(body, "Otkazano: Kid, sreda 09.12. u 16:00") || !strings.Contains(body, "Preostalo termina: 2.") {
+		t.Errorf("cancel message:\n%s", body)
+	}
+}
+
+func TestCoachBooking(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	_, child := f.addChild(t, "641111111", 2019, 4)
+	mon16 := f.session(t, bg(2026, 12, 7, 16, 0))
+
+	// Before the window opens the coach can still add a kid.
+	f.now = bg(2026, 12, 5, 12, 0)
+	if r, err := f.svc.AdminBook(ctx, child, mon16); err != nil || r != ReasonOK {
+		t.Fatalf("coach book: %s %v", r, err)
+	}
+	if r, _ := f.svc.AdminBook(ctx, child, mon16); r != ReasonAlready {
+		t.Errorf("twice: %s", r)
+	}
+	var id int64
+	f.db.QueryRow(`SELECT id FROM bookings WHERE session_id = ?`, mon16).Scan(&id)
+
+	// Attendance only after the start.
+	if err := f.svc.SetAttendance(ctx, id, StatusNoShow, "coach"); err != ErrNotStarted {
+		t.Errorf("attendance before start: %v", err)
+	}
+	f.now = bg(2026, 12, 7, 16, 30)
+	if err := f.svc.SetAttendance(ctx, id, StatusNoShow, "coach"); err != nil {
+		t.Fatal(err)
+	}
+	w, _ := f.svc.Week(ctx, bg(2026, 12, 7, 0, 0))
+	if len(w.Slots[0].Kids) != 1 || w.Slots[0].Kids[0].Status != StatusNoShow {
+		t.Errorf("no-show kid should still be listed: %+v", w.Slots[0].Kids)
+	}
+	// Still counted as booked: a parent cannot book the same session again.
+	if r, _ := f.svc.AdminBook(ctx, child, mon16); r != ReasonAlready {
+		t.Errorf("after no-show: %s", r)
+	}
+	// The coach can remove a kid at any time; the session goes back to the package.
+	if err := f.svc.AdminCancel(ctx, id, "coach"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.AdminCancel(ctx, id, "coach"); err != ErrNotFound {
+		t.Errorf("cancel twice: %v", err)
+	}
+	pkgs, _ := packages.NewRepository(f.db).ListByChild(ctx, child)
+	if pkgs[0].Used != 0 {
+		t.Errorf("used after coach cancel: %d", pkgs[0].Used)
 	}
 }

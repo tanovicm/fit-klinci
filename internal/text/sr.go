@@ -86,6 +86,7 @@ const (
 	TitlePaymentInfo   = "Podaci za uplatu"
 	TitleAddChild      = "Dodaj dete"
 	TitleAdminPayments = "Uplate"
+	TitleAdminReport   = "Pregled po mesecu"
 )
 
 // Parents, children and enrollment.
@@ -98,6 +99,12 @@ const (
 	ConsentRequired         = "potrebna je saglasnost za obradu podataka"
 	PhoneTaken              = "ovaj broj telefona je već upisan. Prijavite se i dodajte dete sa svog naloga."
 	ChildNotFound           = "dete nije pronađeno"
+	PhoneInUse              = "drugi roditelj već ima ovaj broj telefona"
+	TitleAdminChildren      = "Deca i roditelji"
+	DeleteConfirmRequired   = "za brisanje označite potvrdu"
+	FlashChildSaved         = "Sačuvano."
+	FlashParentSaved        = "Podaci roditelja su sačuvani."
+	FlashChildDeleted       = "Obrisano."
 	FlashChildAdded         = "Dete je dodato."
 )
 
@@ -122,7 +129,7 @@ const (
 	OrderBody   = "Paket za %s: %d termina za %s.\nIznos: %s\n\n%s\nPoziv na broj: %s\n\nTermini se računaju kad trener potvrdi uplatu."
 	PaidSubject = "Uplata je potvrđena – Fit Klinci"
 	// PaidBody: child first name, sessions, valid until date.
-	PaidBody = "Uplata je potvrđena. %s ima %d novih termina, koji važe do %s."
+	PaidBody = "Uplata je potvrđena. %s ima %d novih termina, koji važe do %s"
 )
 
 // MonthNames are month names in the nominative case, indexed by time.Month.
@@ -165,6 +172,10 @@ const (
 	BookingCancelTooLate = "termin može da se otkaže najkasnije do ponoći dan pre treninga"
 	FlashBookingCanceled = "Prijava je otkazana. Termin je vraćen u paket."
 	BookingNothingChosen = "izaberite bar jedan termin"
+	AttendanceTooEarly   = "prisustvo može da se upiše tek kad trening počne"
+	AdminBookFailed      = "Dete nije dodato: "
+	FlashKidAdded        = "Dete je dodato u termin."
+	FlashKidRemoved      = "Dete je odjavljeno. Termin je vraćen u paket."
 )
 
 // BookingReasons explain why booking a session did not work, by reason code.
@@ -185,4 +196,93 @@ const (
 	SlotPast      = "prošao"
 	SlotFull      = "popunjeno"
 	BookingBooked = "prijavljeno"
+)
+
+// When formats a session start like "ponedeljak 07.12. u 16:00". Convert t to local time first.
+func When(t time.Time) string {
+	return strings.ToLower(DayNames[t.Weekday()]) + " " + t.Format("02.01.") + " u " + t.Format("15:04")
+}
+
+// Trial sessions.
+const (
+	TitleTrial           = "Probni trening"
+	TitleTrialBooked     = "Probni trening je zakazan"
+	TitleAdminTrials     = "Probni treninzi"
+	TrialChooseSession   = "izaberite termin za probni trening"
+	TrialAlreadyHad      = "ovo dete je već bilo na probnom treningu. Za dalje treninge upišite dete i kupite paket."
+	TrialAlreadyEnrolled = "ovo dete je već upisano. Prijavite se na svoj nalog i izaberite termine."
+	TrialNotAvailable    = "taj termin više nije slobodan. Izaberite drugi."
+	TrialNotFound        = "probni trening nije pronađen"
+	TrialSubject         = "Probni trening – Fit Klinci"
+	// TrialBody: child first name, session time.
+	TrialBody         = "Probni trening je zakazan: %s dolazi %s. Ako ne možete da dođete, javite treneru. Vidimo se!"
+	TrialAdminSubject = "Novi probni trening"
+	// TrialAdminBody: child full name, birth year, session time, parent name, phone.
+	TrialAdminBody  = "Novi probni trening: %s (%s), %s.\nRoditelj: %s, %s"
+	FlashTrialSaved = "Sačuvano."
+)
+
+// Phone formats a normalized phone for showing, e.g. "064 1234567".
+func Phone(norm string) string {
+	if len(norm) < 3 {
+		return norm
+	}
+	return "0" + norm[:2] + " " + norm[2:]
+}
+
+// Messages for the coach and booking messages for parents.
+const (
+	OrderAdminSubject = "Nova kupovina paketa"
+	// OrderAdminBody: child, sessions, month, amount, parent, phone.
+	OrderAdminBody = "Nova kupovina: %s, %d termina za %s, %s.\nRoditelj: %s, %s\nPotvrdite uplatu kad stigne."
+	BookingSubject = "Prijava na termine – Fit Klinci"
+	// BookingIntro: child first name.
+	BookingIntro = "Prijava na termine za %s:"
+	// BookingLine: session time, result.
+	BookingLine = "- %s: %s"
+	// BookingBalance: sessions left.
+	BookingBalance  = "Preostalo termina: %d."
+	BalanceOneLeft  = "Ostao je još samo 1 termin. Novi paket možete kupiti na svom nalogu."
+	BalanceNoneLeft = "Nemate više termina. Novi paket možete kupiti na svom nalogu."
+	CancelSubject   = "Otkazan termin – Fit Klinci"
+	// CancelBody: child first name, session time, sessions left.
+	CancelBody         = "Otkazano: %s, %s. Termin je vraćen u paket. Preostalo termina: %d."
+	CancelAdminSubject = "Roditelj je otkazao termin"
+	// CancelAdminBody: child full name, session time.
+	CancelAdminBody = "Otkazan termin: %s, %s."
+)
+
+// Scheduled messages.
+const (
+	ViberSubject = "Tekst za Viber grupu"
+	// ViberBody: week start date, booking close time.
+	ViberBody       = "Otvorena je prijava za treninge u nedelji od %s\nPrijava za upisanu decu traje do %s.\nPrijavite dete na portalu:"
+	OverviewSubject = "Pregled nedelje od %s"
+	// OverviewLine: session time, regular kids, regular spots, trials.
+	OverviewLine       = "%s: %d/%d, probni: %d"
+	OverviewCancelled  = "%s: OTKAZAN"
+	OverviewAgeWarning = "PAŽNJA: velika razlika u godištu"
+	// OverviewWarnings: number of sessions, max gap.
+	OverviewWarnings   = "Termina sa razlikom u godištu većom od %[2]d godine: %[1]d."
+	OverviewEmpty      = "Nema termina za ovu nedelju."
+	OverviewTrialOpen  = "Prijava za probni trening je sada otvorena za slobodna mesta."
+	BuyReminderSubject = "Paket za sledeći mesec – Fit Klinci"
+	// BuyReminderBody: child first name, month, link (may be empty).
+	BuyReminderBody = "Podsetnik: %s još nema paket termina za %s. Paket možete kupiti na svom nalogu. %s"
+	ExpiringSubject = "Termini ističu – Fit Klinci"
+	// ExpiringBody: child first name, sessions left, valid until, link (may be empty).
+	ExpiringBody = "%s ima još neiskorišćenih termina iz prošlog meseca: %d. Važe do %s, posle toga propadaju. %s"
+)
+
+// Reports and CSV exports.
+const (
+	TitleAdminStats = "Izveštaji"
+)
+
+// CSV column headers.
+var (
+	CSVChildren = []string{"Dete", "Godište", "Aktivno", "Roditelj", "Telefon", "Mejl", "Obaveštenja", "Preostalo termina", "Upisano"}
+	CSVPackages = []string{"Poziv na broj", "Dete", "Roditelj", "Telefon", "Termina", "Iznos (din)", "Stanje", "Naručeno", "Plaćeno", "Važi do", "Iskorišćeno"}
+	CSVBookings = []string{"Termin", "Dete", "Godište", "Status", "Paket", "Prijavljeno", "Otkazano"}
+	CSVTrials   = []string{"Termin", "Dete", "Godište", "Roditelj", "Telefon", "Mejl", "Došao", "Upisao se"}
 )

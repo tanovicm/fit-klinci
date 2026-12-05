@@ -37,20 +37,20 @@ func (r *Repository) WindowOpensAt(ctx context.Context, weekStart time.Time) (op
 	return opensAt, err == nil, err
 }
 
-// Counts returns the number of active regular bookings and trial bookings for a session.
+// Counts returns the number of regular bookings that take a spot (anything not cancelled) and trial bookings for a session.
 func (r *Repository) Counts(ctx context.Context, sessionID int64) (regular, trials int, err error) {
 	err = r.db.QueryRowContext(ctx,
-		`SELECT (SELECT COUNT(*) FROM bookings WHERE session_id = ? AND status = 'booked'),
+		`SELECT (SELECT COUNT(*) FROM bookings WHERE session_id = ? AND status <> 'cancelled'),
 		        (SELECT COUNT(*) FROM trial_bookings WHERE session_id = ?)`, sessionID, sessionID).
 		Scan(&regular, &trials)
 	return regular, trials, err
 }
 
-// IsBooked reports whether the child has an active booking for the session.
+// IsBooked reports whether the child has a booking for the session that is not cancelled.
 func (r *Repository) IsBooked(ctx context.Context, childID, sessionID int64) (bool, error) {
 	var n int
 	err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM bookings WHERE child_id = ? AND session_id = ? AND status = 'booked'`,
+		`SELECT COUNT(*) FROM bookings WHERE child_id = ? AND session_id = ? AND status <> 'cancelled'`,
 		childID, sessionID).Scan(&n)
 	return n > 0, err
 }
@@ -66,13 +66,13 @@ func (r *Repository) Insert(ctx context.Context, childID, sessionID, packageID i
 	return res.LastInsertId()
 }
 
-// KidsInRange returns the kids with active bookings in sessions starting in [from, to).
+// KidsInRange returns the kids with bookings that are not cancelled (booked, attended, no-show) in sessions starting in [from, to).
 // The key is the session id.
 func (r *Repository) KidsInRange(ctx context.Context, from, to time.Time) (map[int64][]Kid, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT b.session_id, b.id, c.id, c.full_name, c.birth_year
+		`SELECT b.session_id, b.id, c.id, c.full_name, c.birth_year, b.status
 		 FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN children c ON c.id = b.child_id
-		 WHERE b.status = 'booked' AND s.starts_at >= ? AND s.starts_at < ?
+		 WHERE b.status <> 'cancelled' AND s.starts_at >= ? AND s.starts_at < ?
 		 ORDER BY b.created_at, b.id`, from, to)
 	if err != nil {
 		return nil, err
@@ -82,7 +82,7 @@ func (r *Repository) KidsInRange(ctx context.Context, from, to time.Time) (map[i
 	for rows.Next() {
 		var sid int64
 		var k Kid
-		if err := rows.Scan(&sid, &k.BookingID, &k.ChildID, &k.Name, &k.BirthYear); err != nil {
+		if err := rows.Scan(&sid, &k.BookingID, &k.ChildID, &k.Name, &k.BirthYear, &k.Status); err != nil {
 			return nil, err
 		}
 		out[sid] = append(out[sid], k)
@@ -130,10 +130,10 @@ func (r *Repository) Get(ctx context.Context, id int64) (Owned, error) {
 	return o, err
 }
 
-// Cancel sets an active booking to cancelled. It reports whether an active booking was found.
+// Cancel sets a booking to cancelled. It reports whether a booking that was not cancelled was found.
 func (r *Repository) Cancel(ctx context.Context, id int64, now time.Time) (bool, error) {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'booked'`, now, id)
+		`UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status <> 'cancelled'`, now, id)
 	if err != nil {
 		return false, err
 	}
@@ -166,4 +166,10 @@ func (r *Repository) UpcomingForChild(ctx context.Context, childID int64, now ti
 		out = append(out, u)
 	}
 	return out, rows.Err()
+}
+
+// SetStatus changes the status of a booking that is not cancelled.
+func (r *Repository) SetStatus(ctx context.Context, id int64, status string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE bookings SET status = ? WHERE id = ? AND status <> 'cancelled'`, status, id)
+	return err
 }

@@ -1,0 +1,31 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Deca i roditelji</h1>
+<p class="muted">Aktivne dece: {{.Active}}{{if .Inactive}} · neaktivne: {{.Inactive}}{{end}}</p>
+<form method="get" action="/admin/children" class="row">
+  <label>Pretraga (ime, telefon, mejl) <input type="text" name="q" value="{{.Q}}"></label>
+  <label class="check"><input type="checkbox" name="all" value="1" {{if .All}}checked{{end}}> prikaži i neaktivne</label>
+  <button class="btn">Traži</button>
+</form>
+{{if .Rows}}
+<div class="card">
+<table class="list">
+  <thead><tr><th>Dete</th><th>Godište</th><th>Roditelj</th><th>Termina</th><th></th></tr></thead>
+  <tbody>
+  {{range .Rows}}
+    <tr>
+      <td><a href="/admin/children/{{.ChildID}}">{{.ChildName}}</a>{{if not .Active}} <span class="tag">neaktivno</span>{{end}}</td>
+      <td>{{.BirthYear}}</td>
+      <td>{{.ParentName}}<br><span class="muted">{{.PhoneLabel}}{{if .Email}} · {{.Email}}{{end}}</span></td>
+      <td>{{.Balance}}{{if .Pending}}<br><span class="muted">čeka uplatu: {{.Pending}}</span>{{end}}</td>
+      <td><a href="/admin/children/{{.ChildID}}">Otvori</a></td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{else}}
+<p>Nema dece za prikaz.</p>
+{{end}}
+{{end}}
+{{end}}

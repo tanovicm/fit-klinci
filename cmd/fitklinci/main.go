@@ -10,23 +10,29 @@ package main
 import (
 	"bufio"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/tanovicm/fit-klinci/internal/auth"
 	"github.com/tanovicm/fit-klinci/internal/bookings"
+	"github.com/tanovicm/fit-klinci/internal/jobs"
+	"github.com/tanovicm/fit-klinci/internal/notify"
 	"github.com/tanovicm/fit-klinci/internal/packages"
 	"github.com/tanovicm/fit-klinci/internal/parents"
+	"github.com/tanovicm/fit-klinci/internal/reports"
 	"github.com/tanovicm/fit-klinci/internal/schedule"
 	"github.com/tanovicm/fit-klinci/internal/settings"
 	"github.com/tanovicm/fit-klinci/internal/store"
+	"github.com/tanovicm/fit-klinci/internal/trials"
 	"github.com/tanovicm/fit-klinci/internal/web"
 )
 
@@ -59,11 +65,13 @@ func run(args []string) error {
 	scheduleSvc := schedule.NewService(db, settingsSvc)
 	parentsSvc := parents.NewService(db, settingsSvc)
 	packagesSvc := packages.NewService(db, settingsSvc)
-	// Until SMS sending exists, FK_DEV=1 writes parent login codes to the log for local testing.
+	// FK_DEV=1 writes parent login codes to the log, for local testing without SMS.
 	parentsSvc.LogCodes = os.Getenv("FK_DEV") == "1"
 	bookingsSvc := bookings.NewService(db, scheduleSvc, settingsSvc)
+	trialsSvc := trials.NewService(db, bookingsSvc, settingsSvc)
 	svc := web.Services{Auth: authSvc, Settings: settingsSvc, Schedule: scheduleSvc,
-		Parents: parentsSvc, Packages: packagesSvc, Bookings: bookingsSvc}
+		Parents: parentsSvc, Packages: packagesSvc, Bookings: bookingsSvc, Trials: trialsSvc,
+		Reports: reports.NewService(db)}
 
 	cmd := ""
 	if len(args) > 0 {
@@ -71,7 +79,11 @@ func run(args []string) error {
 	}
 	switch cmd {
 	case "", "server":
-		return serve(svc)
+		return serve(svc, background{
+			schedule: scheduleSvc,
+			jobs:     newJobs(db, bookingsSvc, settingsSvc),
+			sender:   newDispatcher(db),
+		})
 	case "admin":
 		if len(args) < 2 {
 			return errors.New("usage: fitklinci admin EMAIL")
@@ -110,7 +122,51 @@ func run(args []string) error {
 	}
 }
 
-func serve(svc web.Services) error {
+// background holds the work that runs every minute next to the web server.
+type background struct {
+	schedule *schedule.Service
+	jobs     *jobs.Service
+	sender   *notify.Dispatcher
+}
+
+// newJobs sets up the scheduled jobs. Backups go to FK_BACKUP_DIR (default "backups"
+// next to the database); FK_BACKUP_DIR=off turns them off.
+func newJobs(db *sql.DB, b *bookings.Service, st *settings.Service) *jobs.Service {
+	j := jobs.NewService(db, b, st, os.Getenv("FK_BASE_URL"))
+	switch dir := os.Getenv("FK_BACKUP_DIR"); dir {
+	case "off":
+	case "":
+		j.BackupDir = filepath.Join(filepath.Dir(env("FK_DB", "fitklinci.db")), "backups")
+	default:
+		j.BackupDir = dir
+	}
+	return j
+}
+
+// newDispatcher sets up email and SMS sending from environment variables.
+// A channel without settings only logs its messages.
+func newDispatcher(db *sql.DB) *notify.Dispatcher {
+	d := &notify.Dispatcher{DB: db}
+	if s := notify.NewSMTPSender(notify.SMTPConfig{
+		Host: os.Getenv("FK_SMTP_HOST"), Port: os.Getenv("FK_SMTP_PORT"),
+		User: os.Getenv("FK_SMTP_USER"), Pass: os.Getenv("FK_SMTP_PASS"), From: os.Getenv("FK_SMTP_FROM"),
+	}); s != nil {
+		d.Email = s
+	} else {
+		slog.Warn("email sending is off: set FK_SMTP_HOST and FK_SMTP_FROM to turn it on")
+	}
+	if s := notify.NewInfobipSender(notify.InfobipConfig{
+		BaseURL: os.Getenv("FK_INFOBIP_BASE_URL"), APIKey: os.Getenv("FK_INFOBIP_API_KEY"),
+		From: env("FK_SMS_FROM", "FitKlinci"),
+	}); s != nil {
+		d.SMS = s
+	} else {
+		slog.Warn("SMS sending is off: set FK_INFOBIP_BASE_URL and FK_INFOBIP_API_KEY to turn it on")
+	}
+	return d
+}
+
+func serve(svc web.Services, bg background) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -128,7 +184,7 @@ func serve(svc web.Services) error {
 		}
 	}
 
-	go weekGenerator(ctx, svc.Schedule)
+	go everyMinute(ctx, bg)
 
 	srv, err := web.New(svc, env("FK_SECURE_COOKIES", "") == "1")
 	if err != nil {
@@ -149,15 +205,24 @@ func serve(svc web.Services) error {
 	return nil
 }
 
-// weekGenerator checks every minute whether next week's sessions should be created
-// (on Sunday at the booking open time). It is safe to run more than once.
-func weekGenerator(ctx context.Context, scheduleSvc *schedule.Service) {
+// everyMinute runs the scheduled work (spec 8): creating next week's sessions on Sunday,
+// the coach's weekly messages, daily reminders, and sending queued messages.
+// Every step is safe to run more than once.
+func everyMinute(ctx context.Context, bg background) {
 	tick := func() {
-		ws, n, err := scheduleSvc.EnsureDue(ctx, time.Now())
+		ws, n, err := bg.schedule.EnsureDue(ctx, time.Now())
 		if err != nil {
 			slog.Error("generating sessions", "err", err)
 		} else if n > 0 {
 			slog.Info("sessions created", "week", ws.Format("2006-01-02"), "new", n)
+		}
+		if err := bg.jobs.RunDue(ctx); err != nil {
+			slog.Error("scheduled jobs", "err", err)
+		}
+		if n, err := bg.sender.RunOnce(ctx); err != nil {
+			slog.Error("sending notifications", "err", err)
+		} else if n > 0 {
+			slog.Info("notifications sent", "count", n)
 		}
 	}
 	tick()

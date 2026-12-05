@@ -53,11 +53,39 @@ func NormalizePhone(raw string) string {
 }
 
 // DisplayPhone formats a normalized phone for showing, e.g. "064 1234567".
-func DisplayPhone(norm string) string {
-	if len(norm) < 3 {
-		return norm
+func DisplayPhone(norm string) string { return text.Phone(norm) }
+
+// Contact is a parent's name and contact details from a form.
+type Contact struct {
+	FullName string
+	Phone    string // as typed; normalized by Validate
+	Email    string
+	Channel  string
+}
+
+// Validate checks the details and normalizes the name, phone, email and channel.
+func (c *Contact) Validate() error {
+	var errs []error
+	c.FullName = strings.Join(strings.Fields(c.FullName), " ")
+	c.Email = strings.ToLower(strings.TrimSpace(c.Email))
+	if len(strings.Fields(c.FullName)) < 2 {
+		errs = append(errs, apperr.New(text.ParentNameRequired))
 	}
-	return "0" + norm[:2] + " " + norm[2:]
+	if c.Phone = NormalizePhone(c.Phone); c.Phone == "" {
+		errs = append(errs, apperr.New(text.PhoneInvalid))
+	}
+	if c.Email != "" {
+		if _, err := mail.ParseAddress(c.Email); err != nil {
+			errs = append(errs, apperr.New(text.BadEmail))
+		}
+	}
+	if c.Channel != notify.ChannelEmail {
+		c.Channel = notify.ChannelSMS
+	}
+	if c.Channel == notify.ChannelEmail && c.Email == "" {
+		errs = append(errs, apperr.New(text.EmailRequiredForChannel))
+	}
+	return errors.Join(errs...)
 }
 
 // Enrollment is the data from the first sign-up form (spec 4.2).
@@ -77,26 +105,12 @@ type Enrollment struct {
 // Package month and size are checked when the package is created.
 func (e *Enrollment) Validate(now time.Time) error {
 	var errs []error
-	e.ParentName = strings.Join(strings.Fields(e.ParentName), " ")
 	e.ChildName = strings.Join(strings.Fields(e.ChildName), " ")
-	e.Email = strings.ToLower(strings.TrimSpace(e.Email))
-	if len(strings.Fields(e.ParentName)) < 2 {
-		errs = append(errs, apperr.New(text.ParentNameRequired))
+	c := Contact{FullName: e.ParentName, Phone: e.Phone, Email: e.Email, Channel: e.Channel}
+	if err := c.Validate(); err != nil {
+		errs = append(errs, err)
 	}
-	if e.Phone = NormalizePhone(e.Phone); e.Phone == "" {
-		errs = append(errs, apperr.New(text.PhoneInvalid))
-	}
-	if e.Email != "" {
-		if _, err := mail.ParseAddress(e.Email); err != nil {
-			errs = append(errs, apperr.New(text.BadEmail))
-		}
-	}
-	if e.Channel != notify.ChannelEmail {
-		e.Channel = notify.ChannelSMS
-	}
-	if e.Channel == notify.ChannelEmail && e.Email == "" {
-		errs = append(errs, apperr.New(text.EmailRequiredForChannel))
-	}
+	e.ParentName, e.Phone, e.Email, e.Channel = c.FullName, c.Phone, c.Email, c.Channel
 	if !e.Consent {
 		errs = append(errs, apperr.New(text.ConsentRequired))
 	}

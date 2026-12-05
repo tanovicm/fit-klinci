@@ -1,0 +1,41 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Pregled po mesecu</h1>
+<div class="weeknav">
+  <a class="btn ghost" href="/admin/report?month={{.Prev}}">‹ Prethodni</a>
+  <strong>{{.Month}}</strong>
+  <a class="btn ghost" href="/admin/report?month={{.Next}}">Sledeći ›</a>
+</div>
+
+<section class="card">
+  <h2>Plaćeno ({{len .Paid}}) · ukupno {{.PaidTotal}}</h2>
+  {{if .Paid}}
+  <table class="list">
+    <thead><tr><th>Dete</th><th>Roditelj</th><th>Paket</th><th>Iznos</th><th>Plaćeno</th></tr></thead>
+    <tbody>{{range .Paid}}<tr><td>{{.Child}}</td><td>{{.Parent}}<br><span class="muted">{{.Phone}}</span></td><td>{{.Package}}</td><td>{{.Amount}}</td><td>{{.Date}}</td></tr>{{end}}</tbody>
+  </table>
+  {{else}}<p class="muted">Nema plaćenih paketa za ovaj mesec.</p>{{end}}
+</section>
+
+<section class="card">
+  <h2>Čeka uplatu ({{len .Waiting}}) · ukupno {{.WaitingTotal}}</h2>
+  {{if .Waiting}}
+  <table class="list">
+    <thead><tr><th>Dete</th><th>Roditelj</th><th>Paket</th><th>Iznos</th><th>Naručeno</th></tr></thead>
+    <tbody>{{range .Waiting}}<tr><td>{{.Child}}</td><td>{{.Parent}}<br><span class="muted">{{.Phone}}</span></td><td>{{.Package}}</td><td>{{.Amount}}</td><td>{{.Date}}</td></tr>{{end}}</tbody>
+  </table>
+  <p><a href="/admin/payments">Potvrdi uplate ›</a></p>
+  {{else}}<p class="muted">Nema paketa koji čekaju uplatu.</p>{{end}}
+</section>
+
+<section class="card">
+  <h2>Bez plaćenog paketa ({{len .Unpaid}})</h2>
+  {{if .Unpaid}}
+  <table class="list">
+    <thead><tr><th>Dete</th><th>Roditelj</th></tr></thead>
+    <tbody>{{range .Unpaid}}<tr><td>{{.Child}}</td><td>{{.Parent}}<br><span class="muted">{{.Phone}}</span></td></tr>{{end}}</tbody>
+  </table>
+  {{else}}<p class="muted">Sva upisana deca imaju plaćen paket za ovaj mesec.</p>{{end}}
+</section>
+{{end}}
+{{end}}

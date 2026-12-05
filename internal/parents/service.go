@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/big"
+	"strings"
 	"time"
 
 	"github.com/tanovicm/fit-klinci/internal/apperr"
@@ -44,8 +45,8 @@ type Service struct {
 	settings *settings.Service
 	now      func() time.Time
 
-	// LogCodes writes login codes to the log. Only for local testing,
-	// until SMS sending exists (turned on with FK_DEV=1).
+	// LogCodes writes login codes to the log. Only for local testing
+	// without an SMS provider (turned on with FK_DEV=1).
 	LogCodes bool
 }
 
@@ -204,3 +205,136 @@ func (s *Service) Lookup(ctx context.Context, token string) (Parent, error) {
 func (s *Service) Logout(ctx context.Context, token string) error {
 	return s.repo.DeleteSession(ctx, tokenHash(token))
 }
+
+// Coach (admin) functions: the list of children and parents, editing, deactivating
+// and deleting (spec 4.4).
+
+// ErrNotFound means the child or parent does not exist.
+var ErrNotFound = apperr.New(text.ChildNotFound)
+
+// Members returns all children with their parents and balance.
+func (s *Service) Members(ctx context.Context) ([]Member, error) {
+	return s.repo.Members(ctx, s.now().UTC())
+}
+
+// Family is a parent with all their children, for the coach's detail page.
+type Family struct {
+	Parent   Parent
+	Children []children.Child
+}
+
+// FamilyOf returns the parent of the child with all their children.
+func (s *Service) FamilyOf(ctx context.Context, childID int64) (Family, error) {
+	c, err := children.NewRepository(s.db).Get(ctx, childID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Family{}, ErrNotFound
+	}
+	if err != nil {
+		return Family{}, err
+	}
+	p, err := s.repo.ByID(ctx, c.ParentID)
+	if err != nil {
+		return Family{}, err
+	}
+	kids, err := children.NewRepository(s.db).ListAllByParent(ctx, p.ID)
+	return Family{Parent: p, Children: kids}, err
+}
+
+// UpdateChild changes a child's name and birth year.
+func (s *Service) UpdateChild(ctx context.Context, id int64, fullName string, birthYear int, actor string) error {
+	fullName = strings.Join(strings.Fields(fullName), " ")
+	if err := children.Validate(fullName, birthYear, s.now()); err != nil {
+		return err
+	}
+	return store.InTx(ctx, s.db, func(tx *sql.Tx) error {
+		repo := children.NewRepository(tx)
+		if _, err := repo.Get(ctx, id); errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		if err := repo.Update(ctx, id, fullName, birthYear); err != nil {
+			return err
+		}
+		return store.Audit(ctx, tx, actor, "child_update", "child", id, nil)
+	})
+}
+
+// SetChildActive deactivates a child (hidden from the portal, no bookings or reminders) or turns it back on.
+func (s *Service) SetChildActive(ctx context.Context, id int64, active bool, actor string) error {
+	return store.InTx(ctx, s.db, func(tx *sql.Tx) error {
+		repo := children.NewRepository(tx)
+		if _, err := repo.Get(ctx, id); errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		if err := repo.SetActive(ctx, id, active); err != nil {
+			return err
+		}
+		return store.Audit(ctx, tx, actor, "child_active", "child", id, map[string]any{"active": active})
+	})
+}
+
+// DeleteChild deletes a child with its packages and bookings. If it was the parent's
+// only child, the parent is deleted too.
+func (s *Service) DeleteChild(ctx context.Context, id int64, actor string) error {
+	return store.InTx(ctx, s.db, func(tx *sql.Tx) error {
+		repo := children.NewRepository(tx)
+		c, err := repo.Get(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		kids, err := repo.ListAllByParent(ctx, c.ParentID)
+		if err != nil {
+			return err
+		}
+		if len(kids) == 1 {
+			p, err := NewRepository(tx).ByID(ctx, c.ParentID)
+			if err != nil {
+				return err
+			}
+			if err := NewRepository(tx).Delete(ctx, p); err != nil {
+				return err
+			}
+			return store.Audit(ctx, tx, actor, "parent_delete", "parent", p.ID, nil)
+		}
+		if err := repo.Delete(ctx, id); err != nil {
+			return err
+		}
+		return store.Audit(ctx, tx, actor, "child_delete", "child", id, nil)
+	})
+}
+
+// UpdateParent changes a parent's name and contact details.
+func (s *Service) UpdateParent(ctx context.Context, id int64, c Contact, actor string) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	return store.InTx(ctx, s.db, func(tx *sql.Tx) error {
+		repo := NewRepository(tx)
+		p, err := repo.ByID(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if other, err := repo.ByPhone(ctx, c.Phone); err == nil && other.ID != p.ID {
+			return ErrPhoneInUse
+		} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		p.FullName, p.Phone, p.Email, p.NotifyChannel = c.FullName, c.Phone, c.Email, c.Channel
+		if err := repo.Update(ctx, p); err != nil {
+			return err
+		}
+		return store.Audit(ctx, tx, actor, "parent_update", "parent", p.ID, nil)
+	})
+}
+
+// ErrPhoneInUse means another parent already has this phone number.
+var ErrPhoneInUse = apperr.New(text.PhoneInUse)

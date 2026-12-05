@@ -112,6 +112,15 @@ func (r *Repository) ListPending(ctx context.Context) ([]Pending, error) {
 	return out, rows.Err()
 }
 
+// ChildContact returns the child's name and the parent's contact details, or sql.ErrNoRows.
+func (r *Repository) ChildContact(ctx context.Context, childID int64) (Contact, error) {
+	var c Contact
+	err := r.db.QueryRowContext(ctx,
+		`SELECT `+contactCols+` FROM children c JOIN parents par ON par.id = c.parent_id WHERE c.id = ?`, childID).
+		Scan(&c.ChildName, &c.ParentID, &c.ParentName, &c.Phone, &c.Email, &c.NotifyChannel)
+	return c, err
+}
+
 // GetWithContact returns a package and who it is for. It returns sql.ErrNoRows if it does not exist.
 func (r *Repository) GetWithContact(ctx context.Context, id int64) (Pending, error) {
 	var c Contact
@@ -153,4 +162,49 @@ func (r *Repository) Cancel(ctx context.Context, id int64) (bool, error) {
 	}
 	n, _ := res.RowsAffected()
 	return n > 0, nil
+}
+
+// ListByMonth returns all packages (not cancelled) for a month with who they are for,
+// ordered by child name.
+func (r *Repository) ListByMonth(ctx context.Context, month time.Time) ([]Pending, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT `+packageCols+`, `+contactCols+` FROM packages p`+contactJoin+`
+		 WHERE p.month = ? AND p.status <> 'cancelled' ORDER BY c.full_name, p.created_at`, month)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Pending
+	for rows.Next() {
+		var c Contact
+		p, err := scanPackage(rows, &c.ChildName, &c.ParentID, &c.ParentName, &c.Phone, &c.Email, &c.NotifyChannel)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Pending{Package: p, Contact: c})
+	}
+	return out, rows.Err()
+}
+
+// Unpaid returns active children who have no paid package for the month.
+func (r *Repository) Unpaid(ctx context.Context, month time.Time) ([]Contact, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT c.full_name, par.id, par.full_name, par.phone_norm, COALESCE(par.email, ''), par.notify_channel
+		 FROM children c JOIN parents par ON par.id = c.parent_id
+		 WHERE c.active AND NOT EXISTS (
+		   SELECT 1 FROM packages p WHERE p.child_id = c.id AND p.month = ? AND p.status = 'paid')
+		 ORDER BY c.full_name`, month)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Contact
+	for rows.Next() {
+		var c Contact
+		if err := rows.Scan(&c.ChildName, &c.ParentID, &c.ParentName, &c.Phone, &c.Email, &c.NotifyChannel); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }

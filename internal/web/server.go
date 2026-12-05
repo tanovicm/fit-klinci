@@ -29,9 +29,11 @@ import (
 	"github.com/tanovicm/fit-klinci/internal/bookings"
 	"github.com/tanovicm/fit-klinci/internal/packages"
 	"github.com/tanovicm/fit-klinci/internal/parents"
+	"github.com/tanovicm/fit-klinci/internal/reports"
 	"github.com/tanovicm/fit-klinci/internal/schedule"
 	"github.com/tanovicm/fit-klinci/internal/settings"
 	"github.com/tanovicm/fit-klinci/internal/text"
+	"github.com/tanovicm/fit-klinci/internal/trials"
 )
 
 //go:embed templates/*.html
@@ -53,6 +55,8 @@ type Services struct {
 	Parents  *parents.Service
 	Packages *packages.Service
 	Bookings *bookings.Service
+	Trials   *trials.Service
+	Reports  *reports.Service
 }
 
 // Server holds the dependencies of the HTTP layer.
@@ -112,6 +116,8 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/login", s.parentLoginForm)
 	r.Post("/login", s.parentRequestCode)
 	r.Post("/login/verify", s.parentVerifyCode)
+	r.Get("/trial", s.trialForm)
+	r.Post("/trial", s.bookTrial)
 
 	// Parent portal (logged-in parents only).
 	r.Route("/portal", func(r chi.Router) {
@@ -142,9 +148,19 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/sessions/generate", s.generateWeek)
 			r.Post("/sessions/add", s.addSession)
 			r.Post("/sessions/{id}/status", s.setSessionStatus)
+			r.Post("/sessions/{id}/book", s.adminBook)
+			r.Post("/bookings/{id}/{action}", s.adminBooking)
 			r.Get("/settings", s.settingsPage)
 			r.Post("/settings", s.saveSettings)
 			r.Get("/payments", s.paymentsPage)
+			r.Get("/report", s.monthReport)
+			r.Get("/trials", s.trialsPage)
+			r.Get("/stats", s.statsPage)
+			r.Get("/export/{kind}", s.export)
+			r.Get("/children", s.childrenPage)
+			r.Get("/children/{id}", s.childPage)
+			r.Post("/children/{id}/{action}", s.childAction)
+			r.Post("/trials/{id}/{flag}", s.setTrialFlag)
 			r.Post("/packages/{id}/paid", s.markPaid)
 			r.Post("/packages/{id}/cancel", s.adminCancelPackage)
 		})
@@ -286,6 +302,13 @@ var flashText = map[string]string{
 	"child_added":      text.FlashChildAdded,
 	"package_canceled": text.FlashPackageCancel,
 	"booking_canceled": text.FlashBookingCanceled,
+	"trial_saved":      text.FlashTrialSaved,
+	"child_saved":      text.FlashChildSaved,
+	"parent_saved":     text.FlashParentSaved,
+	"child_deleted":    text.FlashChildDeleted,
+	"kid_added":        text.FlashKidAdded,
+	"kid_removed":      text.FlashKidRemoved,
+	"attendance_saved": text.FlashTrialSaved,
 }
 
 func clientIP(r *http.Request) string {

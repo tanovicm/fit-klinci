@@ -4,12 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/tanovicm/fit-klinci/internal/apperr"
+	"github.com/tanovicm/fit-klinci/internal/bookings"
 	"github.com/tanovicm/fit-klinci/internal/schedule"
 	"github.com/tanovicm/fit-klinci/internal/settings"
 	"github.com/tanovicm/fit-klinci/internal/text"
@@ -26,8 +29,22 @@ type sessionView struct {
 	Booked     int
 	Trials     int
 	Names      []string
+	Kids       []kidView
 	Years      string
 	AgeWarn    bool // birth years differ more than the setting allows
+	Started    bool // attendance can be marked
+}
+
+type kidView struct {
+	BookingID int64
+	Name      string
+	BirthYear int
+	Status    string // booked, attended, no_show
+}
+
+type childOption struct {
+	ID    int64
+	Label string
 }
 
 type dayView struct {
@@ -43,6 +60,7 @@ type weekView struct {
 	Window     string
 	Days       []dayView
 	Times      []string
+	Children   []childOption // active children, for adding a kid to a session
 }
 
 var dayNames = text.DayNames
@@ -104,6 +122,17 @@ func (s *Server) weekPage(w http.ResponseWriter, r *http.Request) {
 			dateTimeLabel(win.OpensAt), dateTimeLabel(win.ClosesAt), dateTimeLabel(win.TrialOpensAt)),
 		Times: st.Times,
 	}
+	members, err := s.Parents.Members(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	for _, m := range members {
+		if m.Active {
+			v.Children = append(v.Children, childOption{ID: m.ChildID, Label: fmt.Sprintf("%s (%d)", m.ChildName, m.BirthYear)})
+		}
+	}
+	now := s.Now()
 	for _, x := range week.Slots {
 		l := x.StartsAt.In(schedule.Loc)
 		label := dayNames[l.Weekday()] + " " + l.Format("02.01.")
@@ -111,16 +140,24 @@ func (s *Server) weekPage(w http.ResponseWriter, r *http.Request) {
 			v.Days = append(v.Days, dayView{Label: label})
 		}
 		d := &v.Days[len(v.Days)-1]
-		d.Sessions = append(d.Sessions, sessionView{
+		sv := sessionView{
 			ID: x.ID, Time: l.Format("15:04") + "–" + x.EndsAt.In(schedule.Loc).Format("15:04"),
 			Status: x.Status, CapRegular: x.CapRegular, CapTrial: x.CapTotal - x.CapRegular,
 			Booked: len(x.Kids), Trials: x.Trials, Names: x.SortedNames(), Years: x.YearsLabel(),
-			AgeWarn: x.AgeGapTooBig(st.AgeGapWarn),
-		})
+			AgeWarn: x.AgeGapTooBig(st.AgeGapWarn), Started: !now.Before(x.StartsAt),
+		}
+		for _, k := range x.Kids {
+			sv.Kids = append(sv.Kids, kidView{BookingID: k.BookingID, Name: k.Name, BirthYear: k.BirthYear, Status: k.Status})
+		}
+		sort.Slice(sv.Kids, func(i, j int) bool { return sv.Kids[i].Name < sv.Kids[j].Name })
+		d.Sessions = append(d.Sessions, sv)
 	}
 	p := page{Title: text.TitleSessions, Active: "sessions", Data: v}
 	if n, err := strconv.Atoi(r.URL.Query().Get("created")); err == nil {
 		p.Flash = fmt.Sprintf(text.FlashGenerated, n)
+	}
+	if reason := r.URL.Query().Get("fail"); reason != "" {
+		p.Error = text.AdminBookFailed + text.BookingReasons[reason]
 	}
 	s.render(w, r, "week", http.StatusOK, p)
 }
@@ -180,4 +217,53 @@ func (s *Server) addSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/admin/sessions?week="+day.Format("2006-01-02")+"&ok=session_added", http.StatusSeeOther)
+}
+
+// adminBook adds a child to a session (coach).
+func (s *Server) adminBook(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	child, err2 := strconv.ParseInt(r.FormValue("child"), 10, 64)
+	if err != nil || err2 != nil {
+		http.Error(w, text.InvalidForm, http.StatusBadRequest)
+		return
+	}
+	reason, err := s.Bookings.AdminBook(r.Context(), child, id)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	back := "/admin/sessions?week=" + r.FormValue("week")
+	if reason != bookings.ReasonOK {
+		http.Redirect(w, r, back+"&fail="+reason, http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, back+"&ok=kid_added", http.StatusSeeOther)
+}
+
+// adminBooking removes a child from a session or marks attendance (coach).
+func (s *Server) adminBooking(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	ok := "kid_removed"
+	switch chi.URLParam(r, "action") {
+	case "cancel":
+		err = s.Bookings.AdminCancel(r.Context(), id, actor(r))
+	case "attendance":
+		err, ok = s.Bookings.SetAttendance(r.Context(), id, r.FormValue("status"), actor(r)), "attendance_saved"
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	if apperr.IsUser(err) {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/admin/sessions?week="+r.FormValue("week")+"&ok="+ok, http.StatusSeeOther)
 }

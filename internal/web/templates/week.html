@@ -36,8 +36,45 @@
           <input type="hidden" name="status" value="cancelled"><button class="link danger">Otkaži</button>
           {{end}}
         </form>
-        {{if .Names}}<div class="kids">{{range $i, $n := .Names}}{{if $i}}, {{end}}{{$n}}{{end}}
-          <span class="muted">({{.Years}})</span>{{if .AgeWarn}} <span class="tag">razlika u godištu</span>{{end}}</div>{{end}}
+        {{if .Kids}}<div class="kids">
+          {{if .Years}}<span class="muted">godišta {{.Years}}</span>{{if .AgeWarn}} <span class="tag">razlika u godištu</span>{{end}}{{end}}
+          <ul class="kidlist">
+          {{$sess := .}}
+          {{range .Kids}}
+            <li>
+              <span>{{.Name}} <span class="muted">({{.BirthYear}})</span></span>
+              <span>
+              {{if $sess.Started}}
+                <form method="post" action="/admin/bookings/{{.BookingID}}/attendance" class="inline">
+                  <input type="hidden" name="week" value="{{$.Data.WeekParam}}">
+                  {{if eq .Status "attended"}}<input type="hidden" name="status" value="booked"><button class="btn small">došao</button>
+                  {{else}}<input type="hidden" name="status" value="attended"><button class="btn small ghost">došao</button>{{end}}
+                </form>
+                <form method="post" action="/admin/bookings/{{.BookingID}}/attendance" class="inline">
+                  <input type="hidden" name="week" value="{{$.Data.WeekParam}}">
+                  {{if eq .Status "no_show"}}<input type="hidden" name="status" value="booked"><button class="btn small">nije došao</button>
+                  {{else}}<input type="hidden" name="status" value="no_show"><button class="btn small ghost">nije došao</button>{{end}}
+                </form>
+              {{end}}
+                <form method="post" action="/admin/bookings/{{.BookingID}}/cancel" class="inline">
+                  <input type="hidden" name="week" value="{{$.Data.WeekParam}}">
+                  <button class="link danger" title="Odjavi">odjavi</button>
+                </form>
+              </span>
+            </li>
+          {{end}}
+          </ul>
+        </div>{{end}}
+        {{if and (ne .Status "cancelled") $.Data.Children}}
+        <details class="kids">
+          <summary class="muted">+ dodaj dete</summary>
+          <form method="post" action="/admin/sessions/{{.ID}}/book" class="row">
+            <input type="hidden" name="week" value="{{$.Data.WeekParam}}">
+            <select name="child">{{range $.Data.Children}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select>
+            <button class="btn small">Dodaj</button>
+          </form>
+        </details>
+        {{end}}
       </li>
     {{end}}
     </ul>

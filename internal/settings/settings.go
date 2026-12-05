@@ -8,6 +8,7 @@ package settings
 import (
 	"errors"
 	"fmt"
+	"net/mail"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,6 +31,7 @@ type Settings struct {
 	AgeGapWarn      int      // warn if the birth year gap is larger than this
 	NotifyParents   bool     // global on/off switch for parent notifications
 	PaymentDetails  string   // payment info shown to parents
+	AdminEmail      string   // where messages for the coach go (new purchase, trial, weekly overview); empty = none
 }
 
 // Defaults are the initial values from the spec.
@@ -102,6 +104,11 @@ func (s Settings) Validate() error {
 	if s.AgeGapWarn < 0 {
 		errs = append(errs, errors.New(text.AgeGapNegative))
 	}
+	if s.AdminEmail != "" {
+		if _, err := mail.ParseAddress(s.AdminEmail); err != nil {
+			errs = append(errs, errors.New(text.BadEmail))
+		}
+	}
 	return errors.Join(errs...)
 }
 
@@ -136,6 +143,7 @@ func (s Settings) toMap() map[string]string {
 		"age_gap_warn":      strconv.Itoa(s.AgeGapWarn),
 		"notify_parents":    notify,
 		"payment_details":   s.PaymentDetails,
+		"admin_email":       s.AdminEmail,
 	}
 }
 
@@ -185,6 +193,9 @@ func (s *Settings) apply(kv map[string]string) error {
 	}
 	if v, ok := kv["payment_details"]; ok {
 		s.PaymentDetails = v
+	}
+	if v, ok := kv["admin_email"]; ok {
+		s.AdminEmail = strings.ToLower(strings.TrimSpace(v))
 	}
 	return nil
 }

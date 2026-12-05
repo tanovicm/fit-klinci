@@ -56,6 +56,9 @@
     <label>Upozorenje ako je u terminu razlika u godištu veća od
       <input type="number" name="age_gap_warn" value="{{.S.AgeGapWarn}}" min="0" required>
     </label>
+    <label>Mejl na koji stižu poruke za trenera (nova kupovina, probni, pregled nedelje)
+      <input type="email" name="admin_email" value="{{.S.AdminEmail}}">
+    </label>
     <label class="check"><input type="checkbox" name="notify_parents" value="1" {{if .S.NotifyParents}}checked{{end}}> Šalji obaveštenja roditeljima</label>
   </fieldset>
 

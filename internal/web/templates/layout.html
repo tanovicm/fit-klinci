@@ -12,7 +12,11 @@
   {{if .Admin}}
   <nav>
     <a href="/admin/sessions" {{if eq .Active "sessions"}}class="active"{{end}}>Termini</a>
+    <a href="/admin/children" {{if eq .Active "children"}}class="active"{{end}}>Deca</a>
     <a href="/admin/payments" {{if eq .Active "payments"}}class="active"{{end}}>Uplate</a>
+    <a href="/admin/trials" {{if eq .Active "trials"}}class="active"{{end}}>Probni</a>
+    <a href="/admin/report" {{if eq .Active "report"}}class="active"{{end}}>Po mesecu</a>
+    <a href="/admin/stats" {{if eq .Active "stats"}}class="active"{{end}}>Izveštaji</a>
     <a href="/admin/settings" {{if eq .Active "settings"}}class="active"{{end}}>Podešavanja</a>
     <form method="post" action="/admin/logout" class="inline"><button class="link">Odjava</button></form>
   </nav>

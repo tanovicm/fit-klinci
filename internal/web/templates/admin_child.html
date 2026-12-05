@@ -1,0 +1,64 @@
+{{define "content"}}
+{{with .Data}}
+<p><a href="/admin/children">‹ Deca i roditelji</a></p>
+<h1>{{.Parent.FullName}}</h1>
+
+<details class="card" {{if $.Error}}open{{end}}>
+  <summary>Podaci roditelja · {{.Phone}}{{if .Parent.Email}} · {{.Parent.Email}}{{end}}</summary>
+  <form method="post" action="/admin/children/{{.ChildID}}/parent">
+    <input type="hidden" name="target" value="{{.Parent.ID}}">
+    <label>Ime i prezime <input type="text" name="parent_name" value="{{.Parent.FullName}}" required></label>
+    <label>Telefon <input type="tel" name="phone" value="{{.Phone}}" required></label>
+    <label>Mejl <input type="email" name="email" value="{{.Parent.Email}}"></label>
+    <div class="checks">
+      <label class="check"><input type="radio" name="channel" value="sms" {{if .SMS}}checked{{end}}> SMS</label>
+      <label class="check"><input type="radio" name="channel" value="email" {{if not .SMS}}checked{{end}}> mejl</label>
+    </div>
+    <button class="btn">Sačuvaj roditelja</button>
+  </form>
+</details>
+
+{{range .Children}}
+<section class="card">
+  <h2>{{.FullName}} ({{.BirthYear}}){{if not .Active}} <span class="tag">neaktivno</span>{{end}}</h2>
+
+  {{if .Packages}}
+  <table class="list">
+    <thead><tr><th>Mesec</th><th>Termina</th><th>Iskorišćeno</th><th>Važi do</th><th>Stanje</th></tr></thead>
+    <tbody>
+    {{range .Packages}}<tr><td>{{.Month}}</td><td>{{.Size}}</td><td>{{.Used}}</td><td>{{.ValidUntil}}</td><td>{{.Status}}</td></tr>{{end}}
+    </tbody>
+  </table>
+  {{else}}<p class="muted">Nema paketa.</p>{{end}}
+
+  {{if .Upcoming}}<p><strong>Prijavljeni termini:</strong> {{range $i, $u := .Upcoming}}{{if $i}}, {{end}}{{$u}}{{end}}</p>{{end}}
+
+  <details>
+    <summary>Izmeni</summary>
+    <form method="post" action="/admin/children/{{$.Data.ChildID}}/edit">
+      <input type="hidden" name="target" value="{{.ID}}">
+      <label>Ime i prezime deteta <input type="text" name="full_name" value="{{.FullName}}" required></label>
+      <label>Godište <input type="number" name="birth_year" value="{{.BirthYear}}" required></label>
+      <button class="btn">Sačuvaj</button>
+    </form>
+    <form method="post" action="/admin/children/{{$.Data.ChildID}}/active" class="row">
+      <input type="hidden" name="target" value="{{.ID}}">
+      {{if .Active}}
+      <input type="hidden" name="active" value="0">
+      <button class="btn ghost">Deaktiviraj</button>
+      <span class="muted">Dete se ne vidi na portalu roditelja, ne može da se prijavi i ne dobija podsetnike.</span>
+      {{else}}
+      <input type="hidden" name="active" value="1">
+      <button class="btn ghost">Ponovo aktiviraj</button>
+      {{end}}
+    </form>
+    <form method="post" action="/admin/children/{{$.Data.ChildID}}/delete" class="row">
+      <input type="hidden" name="target" value="{{.ID}}">
+      <label class="check"><input type="checkbox" name="confirm" value="1" required> Trajno obriši dete, pakete i prijave{{if eq (len $.Data.Children) 1}}, i roditelja{{end}}</label>
+      <button class="link danger">Obriši</button>
+    </form>
+  </details>
+</section>
+{{end}}
+{{end}}
+{{end}}

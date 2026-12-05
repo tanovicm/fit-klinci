@@ -99,3 +99,83 @@ func (r *Repository) DeleteSession(ctx context.Context, tokenHash string) error 
 	_, err := r.db.ExecContext(ctx, `DELETE FROM parent_sessions WHERE token_hash = ?`, tokenHash)
 	return err
 }
+
+// ByID returns a parent, or sql.ErrNoRows.
+func (r *Repository) ByID(ctx context.Context, id int64) (Parent, error) {
+	return scanParent(r.db.QueryRowContext(ctx, `SELECT `+parentCols+` FROM parents WHERE id = ?`, id))
+}
+
+// Update changes a parent's name and contact details.
+func (r *Repository) Update(ctx context.Context, p Parent) error {
+	var email any
+	if p.Email != "" {
+		email = p.Email
+	}
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE parents SET full_name = ?, phone_norm = ?, email = ?, notify_channel = ? WHERE id = ?`,
+		p.FullName, p.Phone, email, p.NotifyChannel, p.ID)
+	return err
+}
+
+// Delete removes a parent with everything about them: children, packages, bookings,
+// login sessions and codes, queued and sent messages, and trials booked with their phone.
+// The audit log keeps only ids, with the phone replaced (right to erasure, spec 3.6).
+func (r *Repository) Delete(ctx context.Context, p Parent) error {
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`DELETE FROM bookings WHERE child_id IN (SELECT id FROM children WHERE parent_id = ?)`, []any{p.ID}},
+		{`DELETE FROM packages WHERE child_id IN (SELECT id FROM children WHERE parent_id = ?)`, []any{p.ID}},
+		{`DELETE FROM children WHERE parent_id = ?`, []any{p.ID}},
+		{`DELETE FROM notifications WHERE parent_id = ? OR to_addr = ? OR (to_addr = ? AND ? <> '')`, []any{p.ID, p.Phone, p.Email, p.Email}},
+		{`DELETE FROM login_codes WHERE phone_norm = ?`, []any{p.Phone}},
+		{`DELETE FROM trial_bookings WHERE phone = ?`, []any{p.Phone}},
+		{`UPDATE audit_log SET actor = 'parent:deleted' WHERE actor IN (?, ?)`, []any{"parent:" + p.Phone, "trial:" + p.Phone}},
+		{`DELETE FROM parents WHERE id = ?`, []any{p.ID}},
+	} {
+		if _, err := r.db.ExecContext(ctx, q.sql, q.args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Member is a child with its parent and session balance, for the coach's list.
+type Member struct {
+	ChildID    int64
+	ChildName  string
+	BirthYear  int
+	Active     bool
+	ParentID   int64
+	ParentName string
+	Phone      string
+	Email      string
+	Balance    int // remaining sessions in paid, valid packages
+	Pending    int // packages waiting for payment
+}
+
+// Members returns all children with their parents, by child name.
+func (r *Repository) Members(ctx context.Context, now time.Time) ([]Member, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT c.id, c.full_name, c.birth_year, c.active, p.id, p.full_name, p.phone_norm, COALESCE(p.email, ''),
+		   COALESCE((SELECT SUM(k.size - (SELECT COUNT(*) FROM bookings b WHERE b.package_id = k.id AND b.status <> 'cancelled'))
+		             FROM packages k WHERE k.child_id = c.id AND k.status = 'paid' AND k.valid_until >= ?), 0),
+		   (SELECT COUNT(*) FROM packages k WHERE k.child_id = c.id AND k.status = 'pending')
+		 FROM children c JOIN parents p ON p.id = c.parent_id
+		 ORDER BY c.full_name, c.id`, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Member
+	for rows.Next() {
+		var m Member
+		if err := rows.Scan(&m.ChildID, &m.ChildName, &m.BirthYear, &m.Active, &m.ParentID, &m.ParentName,
+			&m.Phone, &m.Email, &m.Balance, &m.Pending); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}

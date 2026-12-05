@@ -14,9 +14,11 @@ import (
 	"github.com/tanovicm/fit-klinci/internal/bookings"
 	"github.com/tanovicm/fit-klinci/internal/packages"
 	"github.com/tanovicm/fit-klinci/internal/parents"
+	"github.com/tanovicm/fit-klinci/internal/reports"
 	"github.com/tanovicm/fit-klinci/internal/schedule"
 	"github.com/tanovicm/fit-klinci/internal/settings"
 	"github.com/tanovicm/fit-klinci/internal/store"
+	"github.com/tanovicm/fit-klinci/internal/trials"
 )
 
 func setup(t *testing.T) (*httptest.Server, *http.Client, *Server) {
@@ -38,11 +40,14 @@ func setupDB(t *testing.T) (*httptest.Server, *http.Client, *Server, *sql.DB) {
 	}
 	settingsSvc := settings.NewService(db)
 	scheduleSvc := schedule.NewService(db, settingsSvc)
+	bookingsSvc := bookings.NewService(db, scheduleSvc, settingsSvc)
 	s, err := New(Services{
 		Auth:     authSvc,
+		Trials:   trials.NewService(db, bookingsSvc, settingsSvc),
+		Reports:  reports.NewService(db),
 		Settings: settingsSvc,
 		Schedule: scheduleSvc,
-		Bookings: bookings.NewService(db, scheduleSvc, settingsSvc),
+		Bookings: bookingsSvc,
 		Parents:  parents.NewService(db, settingsSvc),
 		Packages: packages.NewService(db, settingsSvc),
 	}, false)

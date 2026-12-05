@@ -1,0 +1,10 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Probni trening je zakazan</h1>
+<div class="card">
+  <p><strong>{{.Child}}</strong> dolazi na probni trening: <strong>{{.When}}</strong>.</p>
+  <p>Poslaćemo vam potvrdu. Ako ne možete da dođete, javite treneru.</p>
+</div>
+<p class="actions"><a class="btn ghost" href="/">Početna</a> <a class="btn ghost" href="/enroll">Upis deteta</a></p>
+{{end}}
+{{end}}

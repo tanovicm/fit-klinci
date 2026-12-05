@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/tanovicm/fit-klinci/internal/apperr"
@@ -81,8 +82,13 @@ func PlaceOrder(ctx context.Context, tx *sql.Tx, childID int64, childFirstName s
 		return Package{}, err
 	}
 	subject, body := OrderMessage(p, childFirstName, st)
-	msg := notify.Message{To: recipient(full.Contact), Subject: subject, Body: body}
+	msg := notify.Message{To: Recipient(full.Contact), Subject: subject, Body: body}
 	if err := notify.Enqueue(ctx, tx, msg, st.NotifyParents); err != nil {
+		return Package{}, err
+	}
+	if err := notify.EnqueueAdmin(ctx, tx, st.AdminEmail, text.OrderAdminSubject,
+		fmt.Sprintf(text.OrderAdminBody, full.ChildName, p.Size, text.MonthLabel(p.Month), text.RSD(p.Amount),
+			full.ParentName, text.Phone(full.Phone))); err != nil {
 		return Package{}, err
 	}
 	return p, store.Audit(ctx, tx, "parent:"+full.Phone, "package_order", "package", p.ID,
@@ -110,7 +116,7 @@ func (s *Service) MarkPaid(ctx context.Context, id int64, actor string) error {
 		}
 		child := children.Child{FullName: full.ChildName}
 		subject, body := PaidMessage(full.Package, child.FirstName())
-		msg := notify.Message{To: recipient(full.Contact), Subject: subject, Body: body}
+		msg := notify.Message{To: Recipient(full.Contact), Subject: subject, Body: body}
 		if err := notify.Enqueue(ctx, tx, msg, st.NotifyParents); err != nil {
 			return err
 		}
@@ -176,6 +182,38 @@ func Balance(pkgs []Package, now time.Time) int {
 	return n
 }
 
-func recipient(c Contact) notify.Recipient {
+// Recipient returns where messages for the parent go.
+func Recipient(c Contact) notify.Recipient {
 	return notify.RecipientFor(c.ParentID, c.NotifyChannel, c.Email, c.Phone)
+}
+
+// MonthReport is the coach's overview of one month: who paid, who is waiting, who has nothing.
+type MonthReport struct {
+	Month        time.Time
+	Paid         []Pending
+	Waiting      []Pending
+	Unpaid       []Contact // active children without a paid package for the month
+	PaidTotal    int
+	WaitingTotal int
+}
+
+// Report builds the overview for the month containing month.
+func (s *Service) Report(ctx context.Context, month time.Time) (MonthReport, error) {
+	m := MonthKey(month)
+	r := MonthReport{Month: m}
+	list, err := s.repo.ListByMonth(ctx, m)
+	if err != nil {
+		return r, err
+	}
+	for _, p := range list {
+		if p.Status == StatusPaid {
+			r.Paid = append(r.Paid, p)
+			r.PaidTotal += p.Amount
+		} else {
+			r.Waiting = append(r.Waiting, p)
+			r.WaitingTotal += p.Amount
+		}
+	}
+	r.Unpaid, err = s.repo.Unpaid(ctx, m)
+	return r, err
 }
