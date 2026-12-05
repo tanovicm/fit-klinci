@@ -157,3 +157,32 @@ const (
 	PackageStatusUsedUp  = "iskorišćen"
 	PackageStatusExpired = "istekao"
 )
+
+// Bookings.
+const (
+	TitleBook            = "Prijava na termine"
+	BookingNotFound      = "prijava nije pronađena"
+	BookingCancelTooLate = "termin može da se otkaže najkasnije do ponoći dan pre treninga"
+	FlashBookingCanceled = "Prijava je otkazana. Termin je vraćen u paket."
+	BookingNothingChosen = "izaberite bar jedan termin"
+)
+
+// BookingReasons explain why booking a session did not work, by reason code.
+var BookingReasons = map[string]string{
+	"notfound":  "termin ne postoji",
+	"cancelled": "termin je otkazan",
+	"notopen":   "prijava za tu nedelju još nije otvorena",
+	"past":      "termin je već počeo",
+	"already":   "dete je već prijavljeno",
+	"full":      "nema slobodnih mesta",
+	"nopackage": "nema dovoljno uplaćenih termina",
+}
+
+// Booking calendar labels.
+const (
+	SlotMine      = "prijavljen"
+	SlotCancelled = "otkazan"
+	SlotPast      = "prošao"
+	SlotFull      = "popunjeno"
+	BookingBooked = "prijavljeno"
+)

@@ -35,6 +35,7 @@ type childView struct {
 	BirthYear int
 	Balance   int
 	Packages  []packageRow
+	Upcoming  []string
 }
 
 func packageStatus(p packages.Package, now time.Time) string {
@@ -73,6 +74,14 @@ func (s *Server) portalHome(w http.ResponseWriter, r *http.Request) {
 				ValidUntil: text.DateLabel(p.ValidUntil.In(schedule.Loc)),
 				Status:     packageStatus(p, now), Pending: p.Status == packages.StatusPending,
 			})
+		}
+		up, err := s.Bookings.Upcoming(ctx, c.ID)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		for _, b := range up {
+			v.Upcoming = append(v.Upcoming, sessionLabel(b.StartsAt, b.EndsAt))
 		}
 		views = append(views, v)
 	}

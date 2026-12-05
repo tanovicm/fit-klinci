@@ -16,7 +16,14 @@
   {{else}}
   <p class="muted">Još nema paketa.</p>
   {{end}}
-  <p><a class="btn" href="/portal/packages/new?child={{.ID}}">Kupi paket</a></p>
+  {{if .Upcoming}}
+  <p class="label"><strong>Prijavljeni termini:</strong></p>
+  <ul>{{range .Upcoming}}<li>{{.}}</li>{{end}}</ul>
+  {{end}}
+  <p class="actions">
+    <a class="btn" href="/portal/book?child={{.ID}}">Prijavi termine</a>
+    <a class="btn ghost" href="/portal/packages/new?child={{.ID}}">Kupi paket</a>
+  </p>
 </section>
 {{else}}
 <p>Nema upisane dece.</p>

@@ -93,14 +93,25 @@ func (s *Service) SetStatus(ctx context.Context, id int64, status, actor string)
 		return errors.New(text.UnknownSessionStat)
 	}
 	return store.InTx(ctx, s.db, func(tx *sql.Tx) error {
-		found, err := NewRepository(tx).SetSessionStatus(ctx, id, status)
+		repo := NewRepository(tx)
+		found, err := repo.SetSessionStatus(ctx, id, status)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return errors.New(text.SessionNotFound)
 		}
-		return store.Audit(ctx, tx, actor, "session_"+status, "session", id, nil)
+		// When the coach cancels a session, the booked kids get the session back in
+		// their package (agreed rule; validity is not extended). Reopening does not
+		// restore the bookings.
+		var cancelled int
+		if status == StatusCancelled {
+			if cancelled, err = repo.CancelBookings(ctx, id, time.Now().UTC()); err != nil {
+				return err
+			}
+		}
+		return store.Audit(ctx, tx, actor, "session_"+status, "session", id,
+			map[string]any{"bookings_cancelled": cancelled})
 	})
 }
 

@@ -23,6 +23,11 @@ type sessionView struct {
 	Status     string
 	CapRegular int
 	CapTrial   int // trial spots = total − regular
+	Booked     int
+	Trials     int
+	Names      []string
+	Years      string
+	AgeWarn    bool // birth years differ more than the setting allows
 }
 
 type dayView struct {
@@ -73,7 +78,7 @@ func (s *Server) weekPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	list, err := s.Schedule.ListWeek(ctx, ws)
+	week, err := s.Bookings.Week(ctx, ws)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -99,7 +104,7 @@ func (s *Server) weekPage(w http.ResponseWriter, r *http.Request) {
 			dateTimeLabel(win.OpensAt), dateTimeLabel(win.ClosesAt), dateTimeLabel(win.TrialOpensAt)),
 		Times: st.Times,
 	}
-	for _, x := range list {
+	for _, x := range week.Slots {
 		l := x.StartsAt.In(schedule.Loc)
 		label := dayNames[l.Weekday()] + " " + l.Format("02.01.")
 		if len(v.Days) == 0 || v.Days[len(v.Days)-1].Label != label {
@@ -109,6 +114,8 @@ func (s *Server) weekPage(w http.ResponseWriter, r *http.Request) {
 		d.Sessions = append(d.Sessions, sessionView{
 			ID: x.ID, Time: l.Format("15:04") + "–" + x.EndsAt.In(schedule.Loc).Format("15:04"),
 			Status: x.Status, CapRegular: x.CapRegular, CapTrial: x.CapTotal - x.CapRegular,
+			Booked: len(x.Kids), Trials: x.Trials, Names: x.SortedNames(), Years: x.YearsLabel(),
+			AgeWarn: x.AgeGapTooBig(st.AgeGapWarn),
 		})
 	}
 	p := page{Title: text.TitleSessions, Active: "sessions", Data: v}

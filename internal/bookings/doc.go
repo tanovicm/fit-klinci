@@ -1,8 +1,7 @@
-// Package bookings handles weekly session booking by parents: the booking window
-// (opens Sunday evening, closes Monday morning), capacity checks, cancellation
-// and attendance.
+// Package bookings handles weekly session booking by parents: the booking window,
+// capacity checks, taking sessions from packages in FIFO order, and cancellation.
 //
-// Not implemented yet (later phase). It will follow the same layout as
-// internal/schedule: model types, service.go (rules), repository.go (SQL),
-// with HTTP handlers in internal/web.
+// Layers: bookings.go is the model and the pure rules, Service (service.go) holds
+// the rules that need the database, Repository (repository.go) runs the SQL,
+// and the HTTP handlers live in internal/web.
 package bookings

@@ -1,0 +1,67 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Prijava na termine</h1>
+{{if gt (len .Children) 1}}
+<nav class="tabs">{{range .Children}}<a href="/portal/book?child={{.Value}}" {{if .Selected}}class="active"{{end}}>{{.Label}}</a>{{end}}</nav>
+{{end}}
+
+{{if .Results}}
+<div class="card">
+  <ul class="results">
+  {{range .Results}}<li {{if not .OK}}class="bad"{{end}}>{{.When}}: {{.Text}}</li>{{end}}
+  </ul>
+</div>
+{{end}}
+
+<p><strong>{{.Name}}</strong> · preostalo termina: <strong>{{.Balance}}</strong></p>
+<h2>Nedelja {{.Week}}</h2>
+{{if not .Open}}
+<p class="flash ok">Prijava za ovu nedelju počinje: {{.OpensAt}}.</p>
+{{end}}
+
+{{if .Days}}
+<form method="post" action="/portal/book">
+  <input type="hidden" name="child" value="{{.ChildID}}">
+  <div class="days">
+  {{range .Days}}
+    <section class="day card">
+      <h2>{{.Label}}</h2>
+      {{range .Slots}}
+      <div class="slot {{if eq .State "mine"}}mine{{else if ne .State "free"}}off{{end}}">
+        {{if eq .State "free"}}
+        <label class="check"><input type="checkbox" name="session" value="{{.ID}}"> <span class="time">{{.Time}}</span></label>
+        {{else}}
+        <span class="time">{{.Time}}</span>
+        {{end}}
+        <span class="state">
+          {{if .Label}}{{.Label}}{{else}}slobodno: {{.Free}}{{end}}
+          {{if .Years}}<span class="muted">· {{.Years}}</span>{{end}}
+        </span>
+      </div>
+      {{end}}
+    </section>
+  {{end}}
+  </div>
+  {{if .Any}}<p><button class="btn">Prijavi izabrane termine</button></p>{{end}}
+</form>
+{{end}}
+
+{{if .Booked}}
+<section class="card">
+  <h2>Prijavljeni termini</h2>
+  {{range .Booked}}
+  <div class="slot">
+    <span>{{.When}}</span>
+    {{if .CanCancel}}
+    <form method="post" action="/portal/bookings/{{.ID}}/cancel" class="inline">
+      <input type="hidden" name="child" value="{{$.Data.ChildID}}">
+      <button class="link danger">Otkaži</button>
+    </form>
+    {{else}}<span class="muted">ne može da se otkaže</span>{{end}}
+  </div>
+  {{end}}
+  <p class="muted">Termin može da se otkaže do ponoći dan pre treninga. Otkazani termin se vraća u paket.</p>
+</section>
+{{end}}
+{{end}}
+{{end}}

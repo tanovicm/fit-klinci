@@ -27,7 +27,7 @@
     {{range .Sessions}}
       <li class="{{.Status}}">
         <span class="time">{{.Time}}</span>
-        {{if eq .Status "cancelled"}}<span class="tag">otkazan</span>{{else}}<span class="muted">{{.CapRegular}} + {{.CapTrial}} probni</span>{{end}}
+        {{if eq .Status "cancelled"}}<span class="tag">otkazan</span>{{else}}<span class="muted">{{.Booked}}/{{.CapRegular}}{{if .Trials}} + {{.Trials}} probni{{end}}</span>{{end}}
         <form method="post" action="/admin/sessions/{{.ID}}/status" class="inline">
           <input type="hidden" name="week" value="{{$.Data.WeekParam}}">
           {{if eq .Status "cancelled"}}
@@ -36,6 +36,8 @@
           <input type="hidden" name="status" value="cancelled"><button class="link danger">Otkaži</button>
           {{end}}
         </form>
+        {{if .Names}}<div class="kids">{{range $i, $n := .Names}}{{if $i}}, {{end}}{{$n}}{{end}}
+          <span class="muted">({{.Years}})</span>{{if .AgeWarn}} <span class="tag">razlika u godištu</span>{{end}}</div>{{end}}
       </li>
     {{end}}
     </ul>

@@ -23,14 +23,14 @@ func (r *Repository) InsertWindow(ctx context.Context, w Window) error {
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO week_windows (week_start, opens_at, closes_at, trial_opens_at) VALUES (?, ?, ?, ?)
 		 ON CONFLICT (week_start) DO NOTHING`,
-		weekKey(w.WeekStart), w.OpensAt, w.ClosesAt, w.TrialOpensAt)
+		WeekKey(w.WeekStart), w.OpensAt, w.ClosesAt, w.TrialOpensAt)
 	return err
 }
 
 // WindowExists reports whether a booking window exists for the week.
 func (r *Repository) WindowExists(ctx context.Context, weekStart time.Time) (bool, error) {
 	var id int64
-	err := r.db.QueryRowContext(ctx, `SELECT id FROM week_windows WHERE week_start = ?`, weekKey(weekStart)).Scan(&id)
+	err := r.db.QueryRowContext(ctx, `SELECT id FROM week_windows WHERE week_start = ?`, WeekKey(weekStart)).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -82,4 +82,17 @@ func (r *Repository) SetSessionStatus(ctx context.Context, id int64, status stri
 	}
 	n, _ := res.RowsAffected()
 	return n > 0, nil
+}
+
+// CancelBookings cancels all active bookings of a session, so the sessions go back to the packages.
+// It returns how many bookings were cancelled.
+func (r *Repository) CancelBookings(ctx context.Context, sessionID int64, now time.Time) (int, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE session_id = ? AND status = 'booked'`,
+		now, sessionID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
 }

@@ -8,8 +8,10 @@ Done so far:
   weekly session creation.
 - **Phase 2 (parents):** enrollment form, parent login with a one-time code, parent portal with
   the session balance, buying packages, and payment confirmation by the coach.
+- **Phase 3 (bookings):** weekly booking calendar for parents, capacity, taking sessions from
+  packages in FIFO order, cancelling until midnight before the session day.
 
-Session booking, trial sessions and actually sending emails/SMS come in later phases.
+Trial sessions and actually sending emails/SMS come in later phases.
 
 The user interface is in Serbian (Latin script). All code, comments and logs are in English.
 User-facing strings produced in Go live in `internal/text`; the rest of the UI text is in
@@ -36,7 +38,17 @@ the HTML templates in `internal/web/templates`.
   (valid 10 minutes, at most 5 tries). The session lasts 60 days.
 - **Parent portal** (`/portal`): each child (first name only) with the remaining sessions and packages,
   buying a package for the current or next month, adding another child.
-- **Payments** (`/admin/payments`): packages waiting for payment and a "Paid" button.
+- **Payments** (`/admin/payments`): packages waiting for payment, with "Paid" and "Cancel" buttons.
+  A parent can also cancel their own package while it waits for payment.
+- **Booking** (`/portal/book`): the week that is open for booking (next week from Sunday 20:00,
+  otherwise the current week), with free spots and the birth years of booked kids in each session.
+  The parent ticks sessions and books them at once; each session shows if it worked and why not.
+  A session is taken from the oldest paid package that is still valid on that day.
+  Booking stays possible after Monday 10:00 while there are free spots.
+  Cancelling is possible until midnight before the session day; the session goes back to the package.
+- **Coach view of sessions** shows the booked kids, their birth years and a warning when the
+  birth years differ more than the setting allows. When the coach cancels a session, its bookings
+  are cancelled and the sessions go back to the packages.
 - **Notifications** are only queued in the `notifications` table for now (payment details,
   payment confirmation, login codes). Sending them comes in a later phase.
 - All times are calculated in Belgrade time (including daylight saving time) and stored in UTC.
@@ -124,11 +136,12 @@ internal/parents/       enrollment, phone login with a one-time code, parent ses
 internal/children/      kids enrolled by parents
 internal/packages/      monthly packages: ordering, payment confirmation, balance
 internal/notify/        notification queue (sending comes later)
+internal/bookings/      weekly session booking, capacity, FIFO, cancellation
 internal/web/           HTTP layer: server.go (router), admin*.go (coach pages), public.go
-                        (enrollment, parent login), portal.go (parent pages), templates/, static/
+                        (enrollment, parent login), portal.go (parent pages), portal_book.go
+                        (booking), templates/, static/
 
-Not implemented yet (each has a doc.go describing what it will do):
-internal/bookings/      weekly session booking, capacity, attendance
+Not implemented yet (has a doc.go describing what it will do):
 internal/trials/        trial sessions for new kids
 ```
 

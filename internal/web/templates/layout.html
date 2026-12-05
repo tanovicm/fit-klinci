@@ -19,6 +19,7 @@
   {{else if .Parent}}
   <nav>
     <a href="/portal" {{if eq .Active "portal"}}class="active"{{end}}>Moj nalog</a>
+    <a href="/portal/book" {{if eq .Active "book"}}class="active"{{end}}>Termini</a>
     <form method="post" action="/portal/logout" class="inline"><button class="link">Odjava</button></form>
   </nav>
   {{end}}

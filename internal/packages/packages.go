@@ -100,3 +100,21 @@ func PaidMessage(p Package, childFirstName string) (subject, body string) {
 	body = fmt.Sprintf(text.PaidBody, childFirstName, p.Size, text.DateLabel(p.ValidUntil.In(schedule.Loc)))
 	return subject, body
 }
+
+// PickFIFO chooses the package a session on sessionStart is taken from (spec 6.1):
+// a paid package for that month or earlier, still valid on that day, with sessions left.
+// The oldest month wins, then the oldest order. It returns false if there is none.
+func PickFIFO(pkgs []Package, sessionStart time.Time) (Package, bool) {
+	month := MonthKey(sessionStart)
+	var best Package
+	found := false
+	for _, p := range pkgs {
+		if p.Status != StatusPaid || p.Month.After(month) || sessionStart.After(p.ValidUntil) || p.Remaining() <= 0 {
+			continue
+		}
+		if !found || p.Month.Before(best.Month) || (p.Month.Equal(best.Month) && p.CreatedAt.Before(best.CreatedAt)) {
+			best, found = p, true
+		}
+	}
+	return best, found
+}

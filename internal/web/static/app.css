@@ -50,3 +50,15 @@ input[type=tel], select { display: block; width: 100%; margin-top: .25rem; paddi
 .balance { font-size: 1.1rem; }
 .amount { font-size: 1.15rem; }
 .payment { white-space: pre-wrap; font: inherit; background: var(--bg); border-radius: 8px; padding: .75rem; }
+.sessions li { flex-wrap: wrap; }
+.kids { flex-basis: 100%; font-size: .92rem; padding-bottom: .25rem; }
+.slot { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: .35rem 0; min-height: 44px; }
+.slot:first-of-type { border-top: 0; }
+.slot .state { font-size: .92rem; }
+.slot.mine .state { color: var(--c); font-weight: 600; }
+.slot.off { color: var(--muted); }
+.tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.tabs a { padding: .4rem .9rem; border: 1px solid var(--c); border-radius: 999px; text-decoration: none; color: var(--c); }
+.tabs a.active { background: var(--c); color: #fff; }
+.results { list-style: none; padding: 0; margin: 0; }
+.results .bad { color: var(--err); }

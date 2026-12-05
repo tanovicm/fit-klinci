@@ -6,7 +6,7 @@
 // Files: server.go (router, middleware, rendering), admin.go (admin login/logout),
 // admin_sessions.go (Sessions page), admin_settings.go (Settings page),
 // admin_payments.go (Payments page), public.go (enrollment form, parent login),
-// portal.go (parent pages).
+// portal.go (parent pages), portal_book.go (session booking).
 package web
 
 import (
@@ -26,6 +26,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/tanovicm/fit-klinci/internal/auth"
+	"github.com/tanovicm/fit-klinci/internal/bookings"
 	"github.com/tanovicm/fit-klinci/internal/packages"
 	"github.com/tanovicm/fit-klinci/internal/parents"
 	"github.com/tanovicm/fit-klinci/internal/schedule"
@@ -51,6 +52,7 @@ type Services struct {
 	Schedule *schedule.Service
 	Parents  *parents.Service
 	Packages *packages.Service
+	Bookings *bookings.Service
 }
 
 // Server holds the dependencies of the HTTP layer.
@@ -121,6 +123,9 @@ func (s *Server) Handler() http.Handler {
 		r.Post("/packages/{id}/cancel", s.parentCancelPackage)
 		r.Get("/children/new", s.addChildForm)
 		r.Post("/children/new", s.addChild)
+		r.Get("/book", s.bookPage)
+		r.Post("/book", s.book)
+		r.Post("/bookings/{id}/cancel", s.cancelBooking)
 		r.Post("/logout", s.parentLogout)
 	})
 
@@ -280,6 +285,7 @@ var flashText = map[string]string{
 	"package_paid":     text.FlashPackagePaid,
 	"child_added":      text.FlashChildAdded,
 	"package_canceled": text.FlashPackageCancel,
+	"booking_canceled": text.FlashBookingCanceled,
 }
 
 func clientIP(r *http.Request) string {

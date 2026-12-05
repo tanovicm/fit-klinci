@@ -101,8 +101,9 @@ func Plan(weekStart time.Time, s settings.Settings) ([]Slot, Window, error) {
 	return slots, Window{WeekStart: ws, OpensAt: opens, ClosesAt: closes, TrialOpensAt: closes}, nil
 }
 
-// weekKey is the Monday date stored as midnight UTC, so it is always written the same way.
-func weekKey(ws time.Time) time.Time {
+// WeekKey is the Monday date stored as midnight UTC, so it is always written the same way
+// (the week_windows.week_start column).
+func WeekKey(ws time.Time) time.Time {
 	l := ws.In(Loc)
 	return time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, time.UTC)
 }

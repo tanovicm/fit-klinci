@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/tanovicm/fit-klinci/internal/auth"
+	"github.com/tanovicm/fit-klinci/internal/bookings"
 	"github.com/tanovicm/fit-klinci/internal/packages"
 	"github.com/tanovicm/fit-klinci/internal/parents"
 	"github.com/tanovicm/fit-klinci/internal/schedule"
@@ -60,7 +61,9 @@ func run(args []string) error {
 	packagesSvc := packages.NewService(db, settingsSvc)
 	// Until SMS sending exists, FK_DEV=1 writes parent login codes to the log for local testing.
 	parentsSvc.LogCodes = os.Getenv("FK_DEV") == "1"
-	svc := web.Services{Auth: authSvc, Settings: settingsSvc, Schedule: scheduleSvc, Parents: parentsSvc, Packages: packagesSvc}
+	bookingsSvc := bookings.NewService(db, scheduleSvc, settingsSvc)
+	svc := web.Services{Auth: authSvc, Settings: settingsSvc, Schedule: scheduleSvc,
+		Parents: parentsSvc, Packages: packagesSvc, Bookings: bookingsSvc}
 
 	cmd := ""
 	if len(args) > 0 {
