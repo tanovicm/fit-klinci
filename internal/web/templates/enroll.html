@@ -1,0 +1,51 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Upis deteta</h1>
+<p class="muted">Popunite formu jednom. Posle se prijavljujete samo brojem telefona.</p>
+<form method="post" action="/enroll" class="card">
+  <fieldset>
+    <legend>Dete</legend>
+    <label>Ime i prezime deteta
+      <input type="text" name="child_name" value="{{.Form.ChildName}}" required autocomplete="off">
+    </label>
+    <label>Godište
+      <input type="number" name="birth_year" value="{{.BirthStr}}" min="{{.MinYear}}" max="{{.MaxYear}}" required>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Roditelj</legend>
+    <label>Ime i prezime roditelja
+      <input type="text" name="parent_name" value="{{.Form.ParentName}}" required autocomplete="name">
+    </label>
+    <label>Broj telefona
+      <input type="tel" name="phone" value="{{.Form.Phone}}" required autocomplete="tel" placeholder="064 123 4567">
+    </label>
+    <label>Mejl (nije obavezan)
+      <input type="email" name="email" value="{{.Form.Email}}" autocomplete="email">
+    </label>
+    <p class="label">Obaveštenja želim da dobijam</p>
+    <div class="checks">
+      <label class="check"><input type="radio" name="channel" value="sms" {{if .SMS}}checked{{end}}> SMS porukom</label>
+      <label class="check"><input type="radio" name="channel" value="email" {{if not .SMS}}checked{{end}}> mejlom</label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Prvi paket</legend>
+    <label>Mesec
+      <select name="month">{{range .Choice.Months}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+    </label>
+    <label>Broj termina
+      <select name="size">{{range .Choice.Sizes}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+    </label>
+    <p class="muted">Termini se računaju kad trener potvrdi uplatu.</p>
+  </fieldset>
+
+  <label class="check"><input type="checkbox" name="consent" value="1" {{if .Form.Consent}}checked{{end}} required>
+    Saglasan/saglasna sam da Fit Klinci čuva ove podatke radi organizacije treninga.</label>
+
+  <p><button class="btn">Pošalji upis</button></p>
+</form>
+{{end}}
+{{end}}

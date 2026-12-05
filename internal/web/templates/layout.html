@@ -12,8 +12,14 @@
   {{if .Admin}}
   <nav>
     <a href="/admin/sessions" {{if eq .Active "sessions"}}class="active"{{end}}>Termini</a>
+    <a href="/admin/payments" {{if eq .Active "payments"}}class="active"{{end}}>Uplate</a>
     <a href="/admin/settings" {{if eq .Active "settings"}}class="active"{{end}}>Podešavanja</a>
     <form method="post" action="/admin/logout" class="inline"><button class="link">Odjava</button></form>
+  </nav>
+  {{else if .Parent}}
+  <nav>
+    <a href="/portal" {{if eq .Active "portal"}}class="active"{{end}}>Moj nalog</a>
+    <form method="post" action="/portal/logout" class="inline"><button class="link">Odjava</button></form>
   </nav>
   {{end}}
 </header>

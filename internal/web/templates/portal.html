@@ -1,0 +1,25 @@
+{{define "content"}}
+<h1>Moj nalog</h1>
+{{range .Data}}
+<section class="card">
+  <h2>{{.Name}} <span class="muted">({{.BirthYear}})</span></h2>
+  <p class="balance">Preostalo termina: <strong>{{.Balance}}</strong></p>
+  {{if .Packages}}
+  <table class="list">
+    <thead><tr><th>Mesec</th><th>Termini</th><th>Važi do</th><th>Stanje</th></tr></thead>
+    <tbody>
+    {{range .Packages}}
+      <tr><td>{{.Month}}</td><td>{{if .Pending}}{{.Size}}{{else}}{{.Remaining}} od {{.Size}}{{end}}</td><td>{{.ValidUntil}}</td><td>{{.Status}}{{if .Pending}}<br><a href="/portal/packages/{{.ID}}">podaci za uplatu</a>{{end}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="muted">Još nema paketa.</p>
+  {{end}}
+  <p><a class="btn" href="/portal/packages/new?child={{.ID}}">Kupi paket</a></p>
+</section>
+{{else}}
+<p>Nema upisane dece.</p>
+{{end}}
+<p><a class="btn ghost" href="/portal/children/new">Dodaj dete</a></p>
+{{end}}

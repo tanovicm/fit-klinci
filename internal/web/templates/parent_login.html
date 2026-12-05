@@ -1,0 +1,10 @@
+{{define "content"}}
+<h1>Prijava za roditelje</h1>
+<form method="post" action="/login" class="card narrow">
+  <label>Broj telefona
+    <input type="tel" name="phone" value="{{.Data}}" required autocomplete="tel" autofocus placeholder="064 123 4567">
+  </label>
+  <button class="btn">Pošalji mi kod</button>
+</form>
+<p class="muted">Niste upisani? <a href="/enroll">Upis deteta</a></p>
+{{end}}

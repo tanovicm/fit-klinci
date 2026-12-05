@@ -1,0 +1,18 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Kupovina paketa</h1>
+<form method="post" action="/portal/packages/new" class="card narrow">
+  <label>Dete
+    <select name="child">{{range .Children}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+  </label>
+  <label>Mesec
+    <select name="month">{{range .Choice.Months}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+  </label>
+  <label>Broj termina
+    <select name="size">{{range .Choice.Sizes}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+  </label>
+  <button class="btn">Kupi</button>
+</form>
+<p class="muted">Posle kupovine dobijate podatke za uplatu. Termini se računaju kad trener potvrdi uplatu.</p>
+{{end}}
+{{end}}

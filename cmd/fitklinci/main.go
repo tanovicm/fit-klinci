@@ -21,6 +21,8 @@ import (
 	"time"
 
 	"github.com/tanovicm/fit-klinci/internal/auth"
+	"github.com/tanovicm/fit-klinci/internal/packages"
+	"github.com/tanovicm/fit-klinci/internal/parents"
 	"github.com/tanovicm/fit-klinci/internal/schedule"
 	"github.com/tanovicm/fit-klinci/internal/settings"
 	"github.com/tanovicm/fit-klinci/internal/store"
@@ -54,6 +56,11 @@ func run(args []string) error {
 	authSvc := auth.NewService(db)
 	settingsSvc := settings.NewService(db)
 	scheduleSvc := schedule.NewService(db, settingsSvc)
+	parentsSvc := parents.NewService(db, settingsSvc)
+	packagesSvc := packages.NewService(db, settingsSvc)
+	// Until SMS sending exists, FK_DEV=1 writes parent login codes to the log for local testing.
+	parentsSvc.LogCodes = os.Getenv("FK_DEV") == "1"
+	svc := web.Services{Auth: authSvc, Settings: settingsSvc, Schedule: scheduleSvc, Parents: parentsSvc, Packages: packagesSvc}
 
 	cmd := ""
 	if len(args) > 0 {
@@ -61,7 +68,7 @@ func run(args []string) error {
 	}
 	switch cmd {
 	case "", "server":
-		return serve(authSvc, settingsSvc, scheduleSvc)
+		return serve(svc)
 	case "admin":
 		if len(args) < 2 {
 			return errors.New("usage: fitklinci admin EMAIL")
@@ -100,27 +107,27 @@ func run(args []string) error {
 	}
 }
 
-func serve(authSvc *auth.Service, settingsSvc *settings.Service, scheduleSvc *schedule.Service) error {
+func serve(svc web.Services) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	// Create the first admin from environment variables if none exists yet.
 	if email := os.Getenv("FK_ADMIN_EMAIL"); email != "" {
-		n, err := authSvc.CountAdmins(ctx)
+		n, err := svc.Auth.CountAdmins(ctx)
 		if err != nil {
 			return err
 		}
 		if n == 0 {
-			if err := authSvc.CreateOrUpdateAdmin(ctx, email, os.Getenv("FK_ADMIN_PASSWORD")); err != nil {
+			if err := svc.Auth.CreateOrUpdateAdmin(ctx, email, os.Getenv("FK_ADMIN_PASSWORD")); err != nil {
 				return fmt.Errorf("creating first admin: %w", err)
 			}
 			slog.Info("first admin created", "email", email)
 		}
 	}
 
-	go weekGenerator(ctx, scheduleSvc)
+	go weekGenerator(ctx, svc.Schedule)
 
-	srv, err := web.New(authSvc, settingsSvc, scheduleSvc, env("FK_SECURE_COOKIES", "") == "1")
+	srv, err := web.New(svc, env("FK_SECURE_COOKIES", "") == "1")
 	if err != nil {
 		return err
 	}

@@ -1,7 +1,6 @@
-// Package parents manages parent accounts: registration, phone number login
-// with a one-time SMS code, contact details and notification preferences.
+// Package parents manages parent accounts: enrollment (the first sign-up form),
+// login with a one-time code sent to the phone, and parent sessions.
 //
-// Not implemented yet (later phase). It will follow the same layout as
-// internal/schedule: model types, service.go (rules), repository.go (SQL),
-// with HTTP handlers in internal/web.
+// Layers: parents.go is the model and validation, Service (service.go) holds the rules,
+// Repository (repository.go) runs the SQL, and the HTTP handlers live in internal/web.
 package parents

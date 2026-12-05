@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -10,12 +11,20 @@ import (
 	"testing"
 
 	"github.com/tanovicm/fit-klinci/internal/auth"
+	"github.com/tanovicm/fit-klinci/internal/packages"
+	"github.com/tanovicm/fit-klinci/internal/parents"
 	"github.com/tanovicm/fit-klinci/internal/schedule"
 	"github.com/tanovicm/fit-klinci/internal/settings"
 	"github.com/tanovicm/fit-klinci/internal/store"
 )
 
 func setup(t *testing.T) (*httptest.Server, *http.Client, *Server) {
+	t.Helper()
+	ts, c, s, _ := setupDB(t)
+	return ts, c, s
+}
+
+func setupDB(t *testing.T) (*httptest.Server, *http.Client, *Server, *sql.DB) {
 	t.Helper()
 	db, err := store.Open(":memory:")
 	if err != nil {
@@ -27,14 +36,20 @@ func setup(t *testing.T) (*httptest.Server, *http.Client, *Server) {
 		t.Fatal(err)
 	}
 	settingsSvc := settings.NewService(db)
-	s, err := New(authSvc, settingsSvc, schedule.NewService(db, settingsSvc), false)
+	s, err := New(Services{
+		Auth:     authSvc,
+		Settings: settingsSvc,
+		Schedule: schedule.NewService(db, settingsSvc),
+		Parents:  parents.NewService(db, settingsSvc),
+		Packages: packages.NewService(db, settingsSvc),
+	}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(ts.Close)
 	jar, _ := cookiejar.New(nil)
-	return ts, &http.Client{Jar: jar}, s
+	return ts, &http.Client{Jar: jar}, s, db
 }
 
 func post(t *testing.T, c *http.Client, u string, form url.Values) *http.Response {

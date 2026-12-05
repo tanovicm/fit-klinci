@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/tanovicm/fit-klinci/internal/auth"
 	"github.com/tanovicm/fit-klinci/internal/text"
@@ -32,10 +33,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: cookieName, Value: tok, Path: "/", Expires: exp,
-		HttpOnly: true, Secure: s.SecureCookies || r.TLS != nil, SameSite: http.SameSiteLaxMode,
-	})
+	s.setCookie(w, r, cookieName, tok, exp)
 	http.Redirect(w, r, "/admin/sessions", http.StatusSeeOther)
 }
 
@@ -43,8 +41,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(cookieName); err == nil {
 		s.Auth.Logout(r.Context(), c.Value)
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: s.SecureCookies || r.TLS != nil, SameSite: http.SameSiteLaxMode})
+	s.setCookie(w, r, cookieName, "", time.Time{})
 	http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
 }
 

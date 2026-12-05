@@ -1,0 +1,29 @@
+{{define "content"}}
+<h1>Uplate</h1>
+{{if .Data}}
+<p class="muted">Paketi koji čekaju uplatu. Kad uplata stigne, kliknite „Plaćeno”. Roditelj dobija potvrdu.</p>
+<div class="card">
+<table class="list">
+  <thead><tr><th>Poziv na broj</th><th>Dete</th><th>Roditelj</th><th>Paket</th><th>Iznos</th><th>Naručeno</th><th></th></tr></thead>
+  <tbody>
+  {{range .Data}}
+    <tr>
+      <td>{{.Reference}}</td>
+      <td>{{.Child}}</td>
+      <td>{{.Parent}}<br><span class="muted">{{.Phone}}</span></td>
+      <td>{{.Size}} termina, {{.Month}}</td>
+      <td>{{.Amount}}</td>
+      <td>{{.OrderedAt}}</td>
+      <td>
+        <form method="post" action="/admin/packages/{{.ID}}/paid" class="inline"><button class="btn small">Plaćeno</button></form>
+        <form method="post" action="/admin/packages/{{.ID}}/cancel" class="inline"><button class="link danger">Otkaži</button></form>
+      </td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{else}}
+<p>Nema paketa koji čekaju uplatu.</p>
+{{end}}
+{{end}}

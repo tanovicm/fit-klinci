@@ -18,7 +18,7 @@ fieldset { border: 0; padding: 0; margin: 0 0 1.25rem; }
 legend { font-weight: 700; margin-bottom: .5rem; }
 .checks { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-bottom: .9rem; }
 .check { display: flex; gap: .4rem; align-items: center; min-height: 44px; margin: 0; }
-.check input { width: 1.25rem; height: 1.25rem; }
+.check input { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
 .btn { display: inline-block; min-height: 44px; padding: .6rem 1.2rem; font: inherit; font-weight: 600; color: #fff; background: var(--c); border: 0; border-radius: 8px; cursor: pointer; text-decoration: none; }
 .btn.ghost { background: transparent; color: var(--c); border: 1px solid var(--c); }
 button.link { background: none; border: 0; padding: .5rem; font: inherit; color: var(--c); cursor: pointer; text-decoration: underline; min-height: 44px; }
@@ -39,3 +39,14 @@ form.inline { display: inline; margin: 0; }
 .time { font-weight: 600; font-variant-numeric: tabular-nums; }
 .tag { font-size: .85rem; background: #fbe9e7; color: var(--err); border-radius: 6px; padding: 0 .4rem; }
 details summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+input[type=tel], select { display: block; width: 100%; margin-top: .25rem; padding: .65rem .75rem; font: inherit; border: 1px solid #b9c4be; border-radius: 8px; background: #fff; }
+.label { margin: 0 0 .25rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.btn.small { min-height: 36px; padding: .35rem .8rem; }
+.list { width: 100%; border-collapse: collapse; }
+.list th, .list td { text-align: left; padding: .45rem .5rem; border-top: 1px solid var(--line); vertical-align: top; }
+.list thead th { border-top: 0; font-size: .9rem; color: var(--muted); }
+.card { overflow-x: auto; }
+.balance { font-size: 1.1rem; }
+.amount { font-size: 1.15rem; }
+.payment { white-space: pre-wrap; font: inherit; background: var(--bg); border-radius: 8px; padding: .75rem; }

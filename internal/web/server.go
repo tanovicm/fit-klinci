@@ -3,8 +3,10 @@
 // Handlers only read the request, call a service (auth, settings, schedule, ...)
 // and render a page or redirect. They never run SQL themselves.
 //
-// Files: server.go (router, middleware, rendering), admin.go (login/logout),
-// admin_sessions.go (Sessions page), admin_settings.go (Settings page).
+// Files: server.go (router, middleware, rendering), admin.go (admin login/logout),
+// admin_sessions.go (Sessions page), admin_settings.go (Settings page),
+// admin_payments.go (Payments page), public.go (enrollment form, parent login),
+// portal.go (parent pages).
 package web
 
 import (
@@ -24,6 +26,8 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/tanovicm/fit-klinci/internal/auth"
+	"github.com/tanovicm/fit-klinci/internal/packages"
+	"github.com/tanovicm/fit-klinci/internal/parents"
 	"github.com/tanovicm/fit-klinci/internal/schedule"
 	"github.com/tanovicm/fit-klinci/internal/settings"
 	"github.com/tanovicm/fit-klinci/internal/text"
@@ -35,30 +39,42 @@ var templateFS embed.FS
 //go:embed static
 var staticFS embed.FS
 
-const cookieName = "fk_admin"
+const (
+	cookieName       = "fk_admin"
+	parentCookieName = "fk_parent"
+)
+
+// Services are the business logic services the HTTP layer uses.
+type Services struct {
+	Auth     *auth.Service
+	Settings *settings.Service
+	Schedule *schedule.Service
+	Parents  *parents.Service
+	Packages *packages.Service
+}
 
 // Server holds the dependencies of the HTTP layer.
 type Server struct {
-	Auth          *auth.Service
-	Settings      *settings.Service
-	Schedule      *schedule.Service
+	Services
 	SecureCookies bool // turn on when the app runs over HTTPS
 	Now           func() time.Time
 
 	pages        map[string]*template.Template
-	loginLimiter *auth.Limiter
+	loginLimiter *auth.Limiter // admin login attempts per IP
+	codeLimiter  *auth.Limiter // parent code requests and checks per IP
+	formLimiter  *auth.Limiter // public enrollment form per IP
 }
 
 // New creates the server and loads the templates.
-func New(authSvc *auth.Service, settingsSvc *settings.Service, scheduleSvc *schedule.Service, secureCookies bool) (*Server, error) {
+func New(svc Services, secureCookies bool) (*Server, error) {
 	s := &Server{
-		Auth:          authSvc,
-		Settings:      settingsSvc,
-		Schedule:      scheduleSvc,
+		Services:      svc,
 		SecureCookies: secureCookies,
 		Now:           time.Now,
 		pages:         map[string]*template.Template{},
 		loginLimiter:  auth.NewLimiter(10, 15*time.Minute),
+		codeLimiter:   auth.NewLimiter(10, 15*time.Minute),
+		formLimiter:   auth.NewLimiter(10, time.Hour),
 	}
 	names, err := fs.Glob(templateFS, "templates/*.html")
 	if err != nil {
@@ -88,6 +104,26 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/", s.home)
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 
+	// Public pages for parents.
+	r.Get("/enroll", s.enrollForm)
+	r.Post("/enroll", s.enroll)
+	r.Get("/login", s.parentLoginForm)
+	r.Post("/login", s.parentRequestCode)
+	r.Post("/login/verify", s.parentVerifyCode)
+
+	// Parent portal (logged-in parents only).
+	r.Route("/portal", func(r chi.Router) {
+		r.Use(s.requireParent)
+		r.Get("/", s.portalHome)
+		r.Get("/packages/new", s.buyPackageForm)
+		r.Post("/packages/new", s.buyPackage)
+		r.Get("/packages/{id}", s.packagePage)
+		r.Post("/packages/{id}/cancel", s.parentCancelPackage)
+		r.Get("/children/new", s.addChildForm)
+		r.Post("/children/new", s.addChild)
+		r.Post("/logout", s.parentLogout)
+	})
+
 	r.Route("/admin", func(r chi.Router) {
 		r.Get("/login", s.loginForm)
 		r.Post("/login", s.login)
@@ -103,6 +139,9 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/sessions/{id}/status", s.setSessionStatus)
 			r.Get("/settings", s.settingsPage)
 			r.Post("/settings", s.saveSettings)
+			r.Get("/payments", s.paymentsPage)
+			r.Post("/packages/{id}/paid", s.markPaid)
+			r.Post("/packages/{id}/cancel", s.adminCancelPackage)
 		})
 	})
 
@@ -133,10 +172,44 @@ func securityHeaders(next http.Handler) http.Handler {
 }
 
 type ctxKey struct{}
+type parentCtxKey struct{}
 
 func adminFrom(ctx context.Context) (auth.Admin, bool) {
 	a, ok := ctx.Value(ctxKey{}).(auth.Admin)
 	return a, ok
+}
+
+func parentFrom(ctx context.Context) (parents.Parent, bool) {
+	p, ok := ctx.Value(parentCtxKey{}).(parents.Parent)
+	return p, ok
+}
+
+func (s *Server) requireParent(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(parentCookieName)
+		if err == nil {
+			p, err := s.Parents.Lookup(r.Context(), c.Value)
+			if err == nil {
+				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), parentCtxKey{}, p)))
+				return
+			}
+			if !errors.Is(err, parents.ErrNoSession) {
+				s.serverError(w, r, err)
+				return
+			}
+		}
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	})
+}
+
+// setCookie sets a session cookie (or deletes it when value is empty).
+func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, name, value string, expires time.Time) {
+	c := &http.Cookie{Name: name, Value: value, Path: "/", Expires: expires,
+		HttpOnly: true, Secure: s.SecureCookies || r.TLS != nil, SameSite: http.SameSiteLaxMode}
+	if value == "" {
+		c.Expires, c.MaxAge = time.Time{}, -1
+	}
+	http.SetCookie(w, c)
 }
 
 func (s *Server) requireAdmin(next http.Handler) http.Handler {
@@ -161,6 +234,7 @@ func (s *Server) requireAdmin(next http.Handler) http.Handler {
 type page struct {
 	Title  string
 	Admin  *auth.Admin
+	Parent *parents.Parent
 	Flash  string
 	Error  string
 	Active string
@@ -170,6 +244,9 @@ type page struct {
 func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, status int, p page) {
 	if a, ok := adminFrom(r.Context()); ok {
 		p.Admin = &a
+	}
+	if par, ok := parentFrom(r.Context()); ok {
+		p.Parent = &par
 	}
 	if p.Flash == "" {
 		p.Flash = flashText[r.URL.Query().Get("ok")]
@@ -200,6 +277,9 @@ var flashText = map[string]string{
 	"session_canceled": text.FlashSessionCanceled,
 	"session_reopened": text.FlashSessionReopened,
 	"session_added":    text.FlashSessionAdded,
+	"package_paid":     text.FlashPackagePaid,
+	"child_added":      text.FlashChildAdded,
+	"package_canceled": text.FlashPackageCancel,
 }
 
 func clientIP(r *http.Request) string {

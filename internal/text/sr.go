@@ -5,6 +5,12 @@
 // translate. HTML templates in internal/web/templates hold the rest of the UI text.
 package text
 
+import (
+	"strconv"
+	"strings"
+	"time"
+)
+
 // Day names, indexed by time.Weekday (0 = Sunday).
 var DayNames = [...]string{"Nedelja", "Ponedeljak", "Utorak", "Sreda", "Četvrtak", "Petak", "Subota"}
 
@@ -68,3 +74,86 @@ const (
 
 // DefaultPaymentDetails is the initial payment info shown to parents.
 const DefaultPaymentDetails = "Primalac: Fit Klinci\nRačun: (upisati broj računa)\nSvrha: paket termina"
+
+// Phase 2 page titles.
+const (
+	TitleEnroll        = "Upis"
+	TitleEnrolled      = "Upis je primljen"
+	TitleParentLogin   = "Prijava za roditelje"
+	TitleEnterCode     = "Unesite kod"
+	TitlePortal        = "Moj nalog"
+	TitleBuyPackage    = "Kupovina paketa"
+	TitlePaymentInfo   = "Podaci za uplatu"
+	TitleAddChild      = "Dodaj dete"
+	TitleAdminPayments = "Uplate"
+)
+
+// Parents, children and enrollment.
+const (
+	ParentNameRequired      = "unesite ime i prezime roditelja"
+	ChildNameRequired       = "unesite ime i prezime deteta"
+	ChildBirthYearInvalid   = "godište deteta nije ispravno"
+	PhoneInvalid            = "broj telefona nije ispravan (npr. 064 123 4567)"
+	EmailRequiredForChannel = "za obaveštenja mejlom unesite mejl adresu"
+	ConsentRequired         = "potrebna je saglasnost za obradu podataka"
+	PhoneTaken              = "ovaj broj telefona je već upisan. Prijavite se i dodajte dete sa svog naloga."
+	ChildNotFound           = "dete nije pronađeno"
+	FlashChildAdded         = "Dete je dodato."
+)
+
+// Parent login with a one-time code.
+const (
+	LoginCodeSubject = "Kod za prijavu – Fit Klinci"
+	LoginCodeBody    = "Vaš kod za prijavu na Fit Klinci je %s. Važi 10 minuta."
+	LoginCodeSent    = "Ako je broj upisan, poslali smo vam kod za prijavu. Kod važi 10 minuta."
+	LoginCodeInvalid = "kod nije ispravan ili je istekao. Zatražite novi kod."
+)
+
+// Packages and payments.
+const (
+	PackageSizeInvalid  = "izaberite paket od 4, 8, 12, 16 ili 20 termina"
+	PackageMonthInvalid = "paket može da se kupi samo za tekući ili sledeći mesec"
+	PackageNotPending   = "paket ne postoji ili je već plaćen"
+	PackageNotFound     = "paket nije pronađen"
+	FlashPackageCancel  = "Paket je otkazan."
+	FlashPackagePaid    = "Uplata je potvrđena."
+	OrderSubject        = "Podaci za uplatu – Fit Klinci"
+	// OrderBody: child first name, sessions, month, amount, payment details, payment reference.
+	OrderBody   = "Paket za %s: %d termina za %s.\nIznos: %s\n\n%s\nPoziv na broj: %s\n\nTermini se računaju kad trener potvrdi uplatu."
+	PaidSubject = "Uplata je potvrđena – Fit Klinci"
+	// PaidBody: child first name, sessions, valid until date.
+	PaidBody = "Uplata je potvrđena. %s ima %d novih termina, koji važe do %s."
+)
+
+// MonthNames are month names in the nominative case, indexed by time.Month.
+var MonthNames = [...]string{"", "januar", "februar", "mart", "april", "maj", "jun",
+	"jul", "avgust", "septembar", "oktobar", "novembar", "decembar"}
+
+// MonthLabel formats a month like "decembar 2026".
+func MonthLabel(t time.Time) string {
+	return MonthNames[t.Month()] + " " + strconv.Itoa(t.Year())
+}
+
+// DateLabel formats a date like "10.01.2027.". Convert t to local time first.
+func DateLabel(t time.Time) string { return t.Format("02.01.2006.") }
+
+// RSD formats an amount in dinars like "4.000 din".
+func RSD(n int) string {
+	s := strconv.Itoa(n)
+	var b strings.Builder
+	for i, r := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteByte('.')
+		}
+		b.WriteRune(r)
+	}
+	return b.String() + " din"
+}
+
+// Package status labels shown to parents.
+const (
+	PackageStatusPending = "čeka uplatu"
+	PackageStatusActive  = "aktivan"
+	PackageStatusUsedUp  = "iskorišćen"
+	PackageStatusExpired = "istekao"
+)

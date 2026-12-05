@@ -1,0 +1,14 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Dodaj dete</h1>
+<form method="post" action="/portal/children/new" class="card narrow">
+  <label>Ime i prezime deteta
+    <input type="text" name="child_name" value="{{.Name}}" required autocomplete="off">
+  </label>
+  <label>Godište
+    <input type="number" name="birth_year" value="{{.BirthYear}}" min="{{.MinYear}}" max="{{.MaxYear}}" required>
+  </label>
+  <button class="btn">Dodaj</button>
+</form>
+{{end}}
+{{end}}

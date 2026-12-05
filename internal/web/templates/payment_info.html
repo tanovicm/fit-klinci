@@ -1,0 +1,27 @@
+{{define "content"}}
+{{with .Data}}
+<h1>{{if .NewParent}}Upis je primljen{{else}}Podaci za uplatu{{end}}</h1>
+<div class="card">
+  <p>Paket za <strong>{{.Child}}</strong>: {{.Size}} termina za {{.Month}}.</p>
+  <p class="amount">Iznos: <strong>{{.Amount}}</strong></p>
+  {{if or .Pending .NewParent}}
+  <pre class="payment">{{.Details}}
+Poziv na broj: {{.Reference}}</pre>
+  <p class="muted">Termini se računaju kad trener potvrdi uplatu. Ove podatke smo vam poslali i porukom.</p>
+  {{else}}
+  <p>Ovaj paket više ne čeka uplatu.</p>
+  {{end}}
+</div>
+{{if .NewParent}}
+<p>Na svoj nalog se prijavljujete brojem telefona. Dobićete kod porukom.</p>
+<p><a class="btn" href="/login">Prijava za roditelje</a></p>
+{{else}}
+<p class="actions">
+  <a class="btn ghost" href="/portal">Nazad na moj nalog</a>
+  {{if .Pending}}
+  <form method="post" action="/portal/packages/{{.ID}}/cancel" class="inline"><button class="link danger">Otkaži ovaj paket</button></form>
+  {{end}}
+</p>
+{{end}}
+{{end}}
+{{end}}

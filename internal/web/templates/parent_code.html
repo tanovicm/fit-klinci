@@ -1,0 +1,13 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Unesite kod</h1>
+<form method="post" action="/login/verify" class="card narrow">
+  <input type="hidden" name="phone" value="{{.Phone}}">
+  <label>Kod iz poruke (6 cifara)
+    <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" autofocus>
+  </label>
+  <button class="btn">Prijavi se</button>
+</form>
+<p class="muted"><a href="/login">Zatraži novi kod</a></p>
+{{end}}
+{{end}}
