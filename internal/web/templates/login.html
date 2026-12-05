@@ -1,0 +1,12 @@
+{{define "content"}}
+<h1>Prijava za trenera</h1>
+<form method="post" action="/admin/prijava" class="card narrow">
+  <label>Mejl
+    <input type="email" name="email" value="{{.Data}}" required autocomplete="username" autofocus>
+  </label>
+  <label>Lozinka
+    <input type="password" name="password" required autocomplete="current-password">
+  </label>
+  <button class="btn">Prijavi se</button>
+</form>
+{{end}}

@@ -1,0 +1,26 @@
+{{define "layout"}}<!doctype html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · Fit Klinci</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Fit Klinci</a>
+  {{if .Admin}}
+  <nav>
+    <a href="/admin/termini" {{if eq .Active "termini"}}class="active"{{end}}>Termini</a>
+    <a href="/admin/podesavanja" {{if eq .Active "podesavanja"}}class="active"{{end}}>Podešavanja</a>
+    <form method="post" action="/admin/odjava" class="inline"><button class="link">Odjava</button></form>
+  </nav>
+  {{end}}
+</header>
+<main>
+  {{if .Flash}}<p class="flash ok">{{.Flash}}</p>{{end}}
+  {{if .Error}}<p class="flash err">{{.Error}}</p>{{end}}
+  {{template "content" .}}
+</main>
+</body>
+</html>{{end}}

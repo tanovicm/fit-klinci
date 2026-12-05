@@ -1,0 +1,65 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Podešavanja</h1>
+<form method="post" action="/admin/podesavanja" class="card">
+  <fieldset>
+    <legend>Cena i paketi</legend>
+    <label>Cena jednog termina (din)
+      <input type="number" name="price_per_session" value="{{.S.PricePerSession}}" min="1" required>
+    </label>
+    <label>Paket za mesec važi do ovog dana sledećeg meseca (u 23:59)
+      <input type="number" name="valid_day" value="{{.S.ValidDay}}" min="1" max="28" required>
+    </label>
+    <label>Podaci za uplatu (prikazuju se roditelju)
+      <textarea name="payment_details" rows="3">{{.S.PaymentDetails}}</textarea>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Kapacitet termina</legend>
+    <label>Mesta za decu sa paketom
+      <input type="number" name="cap_regular" value="{{.S.CapRegular}}" min="0" required>
+    </label>
+    <label>Ukupno mesta (sa probnim)
+      <input type="number" name="cap_total" value="{{.S.CapTotal}}" min="1" required>
+    </label>
+    <p class="muted">Promena kapaciteta važi za termine koji se prave posle nje.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Raspored</legend>
+    <div class="checks">
+    {{range .DayNames}}
+      <label class="check"><input type="checkbox" name="schedule_days" value="{{.N}}" {{if index $.Data.DaysSel .N}}checked{{end}}> {{.Name}}</label>
+    {{end}}
+    </div>
+    <label>Početak termina (odvojeno zarezom)
+      <input type="text" name="schedule_times" value="{{.TimesText}}" required>
+    </label>
+    <label>Trajanje termina (minuta)
+      <input type="number" name="session_minutes" value="{{.S.SessionMinutes}}" min="10" max="240" required>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Rokovi za prijavu</legend>
+    <label>Nedeljom u ovo vreme se otvara prijava za narednu nedelju
+      <input type="time" name="open_time" value="{{.S.OpenTime}}" required>
+    </label>
+    <label>Ponedeljkom u ovo vreme se zatvara prijava redovnih i otvara probni
+      <input type="time" name="close_time" value="{{.S.CloseTime}}" required>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Ostalo</legend>
+    <label>Upozorenje ako je u terminu razlika u godištu veća od
+      <input type="number" name="age_gap_warn" value="{{.S.AgeGapWarn}}" min="0" required>
+    </label>
+    <label class="check"><input type="checkbox" name="notify_parents" value="1" {{if .S.NotifyParents}}checked{{end}}> Šalji obaveštenja roditeljima</label>
+  </fieldset>
+
+  <button class="btn">Sačuvaj</button>
+</form>
+{{end}}
+{{end}}

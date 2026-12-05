@@ -1,0 +1,58 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Termini</h1>
+<div class="weeknav">
+  <a class="btn ghost" href="/admin/termini?nedelja={{.Prev}}">‹ Prethodna</a>
+  <strong>{{.Label}}</strong>
+  <a class="btn ghost" href="/admin/termini?nedelja={{.Next}}">Sledeća ›</a>
+</div>
+<p class="muted">{{.Window}}</p>
+
+{{if not .Generated}}
+<div class="card">
+  <p>Termini za ovu nedelju još nisu napravljeni. Aplikacija ih sama pravi u nedelju u vreme otvaranja prijave, a možete i odmah:</p>
+  <form method="post" action="/admin/termini/generisi">
+    <input type="hidden" name="nedelja" value="{{.WeekParam}}">
+    <button class="btn">Napravi termine za ovu nedelju</button>
+  </form>
+</div>
+{{end}}
+
+{{if .Days}}
+<div class="days">
+{{range .Days}}
+  <section class="day card">
+    <h2>{{.Label}}</h2>
+    <ul class="sessions">
+    {{range .Sessions}}
+      <li class="{{.Status}}">
+        <span class="time">{{.Time}}</span>
+        {{if eq .Status "cancelled"}}<span class="tag">otkazan</span>{{else}}<span class="muted">{{.CapRegular}} + {{.CapTrial}} probni</span>{{end}}
+        <form method="post" action="/admin/termini/{{.ID}}/status" class="inline">
+          <input type="hidden" name="nedelja" value="{{$.Data.WeekParam}}">
+          {{if eq .Status "cancelled"}}
+          <input type="hidden" name="status" value="open"><button class="link">Vrati</button>
+          {{else}}
+          <input type="hidden" name="status" value="cancelled"><button class="link danger">Otkaži</button>
+          {{end}}
+        </form>
+      </li>
+    {{end}}
+    </ul>
+  </section>
+{{end}}
+</div>
+{{else if .Generated}}
+<p>Za ovu nedelju nema termina.</p>
+{{end}}
+
+<details class="card">
+  <summary>Dodaj pojedinačni termin</summary>
+  <form method="post" action="/admin/termini/dodaj" class="row">
+    <label>Datum <input type="date" name="datum" value="{{.WeekParam}}" required></label>
+    <label>Vreme <input type="time" name="vreme" value="16:00" required></label>
+    <button class="btn">Dodaj</button>
+  </form>
+</details>
+{{end}}
+{{end}}
